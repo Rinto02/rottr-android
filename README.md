@@ -58,6 +58,21 @@ ctest --test-dir build/host --output-on-failure
 The Android arm64 APK is produced by GitHub Actions
 (`.github/workflows/build-android.yml`).
 
+### Termux note (local host build)
+
+On this device the `clang` symlink resolves its install prefix to `/bin`, which
+breaks resource-dir/sysroot detection, and the sdcardfs-backed repo cannot hold
+executable scripts. Build with the wrapper copied into a real exec-capable dir:
+
+```bash
+cp tools/termux-clang.sh ~/clang && cp tools/termux-clang.sh ~/clang++ 
+chmod +x ~/clang ~/clang++
+cmake -S . -B ~/rottr-build/host -DCMAKE_BUILD_TYPE=Debug \
+      -DCMAKE_C_COMPILER=~/clang -DCMAKE_CXX_COMPILER=~/clang++
+cmake --build ~/rottr-build/host --parallel 2
+ctest --test-dir ~/rottr-build/host --output-on-failure
+```
+
 ## Legal
 
 No game files, keys, or copyrighted assets are committed. You must supply your
