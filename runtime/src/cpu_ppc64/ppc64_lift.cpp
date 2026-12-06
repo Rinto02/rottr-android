@@ -63,7 +63,14 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
     case PpcOp::Extsw:
         ir.op = IrOp::Extsw; ir.rd = in.ra; ir.ra = in.rd; break; // extsw rD,rA
     case PpcOp::B:
-        ir.op = IrOp::Branch; ir.imm = in.imm; break;
+        if (in.lk) {
+            // bl: branch-and-link (a call). Model as a link/return so the block
+            // is executable: the return address is in LR and control returns.
+            ir.op = IrOp::BranchLink;
+        } else {
+            ir.op = IrOp::Branch; ir.imm = in.imm;
+        }
+        break;
     case PpcOp::Bc:
         ir.op = IrOp::BranchCond; ir.imm = in.bd; ir.bo = in.bo; ir.bi = in.bi; break;
     case PpcOp::Bclr: case PpcOp::Bcctr:
