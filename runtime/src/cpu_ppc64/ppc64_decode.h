@@ -18,6 +18,7 @@ enum class PpcForm {
     XForm,   // and/or/xor/nand/nor/eq (logical, X-form)
     XOForm,  // add/sub/mull/neg (XO-form)
     MForm,   // rlwinm (M-form)
+    AForm,   // floating point (A-form)
 };
 
 enum class PpcOp {
@@ -35,6 +36,8 @@ enum class PpcOp {
     Rlwinm, Rlwimi, Srawi, Sraw, Extsw,
     // branches
     B, Bc, Bclr, Bcctr,
+    // floating point (A-form, primary 59/63) + FP load/store
+    Fadd, Fsub, Fmul, Fdiv, Fmr, Fneg, Fabs, Fcmpu, Lfs, Stfs,
     Unknown,
 };
 

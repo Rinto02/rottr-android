@@ -62,5 +62,28 @@ static void run() {
     IrInst sr; sr.op = IrOp::Srawi; sr.rd = 3; sr.ra = 4; sr.sh = 3;
     CHECK(interp_step(st6, mem6, sr));
     CHECK(st6.r[3] == 0xFFFFFFFFFFFFFFFEull);
+
+    // FPU: fadd 0,1,2 (1.5 + 2.5 = 4.0), fdiv 3,4,5 (7.0/2.0=3.5)
+    InterpState st7; GuestMemory mem7; mem7.resize(16);
+    st7.f[1] = 1.5; st7.f[2] = 2.5;
+    IrInst fa; fa.op = IrOp::FArith; fa.rd = 0; fa.ra = 1; fa.rb = 2; fa.imm = 0;
+    CHECK(interp_step(st7, mem7, fa));
+    CHECK(st7.f[0] == 4.0);
+    st7.f[4] = 7.0; st7.f[5] = 2.0;
+    IrInst fd; fd.op = IrOp::FArith; fd.rd = 3; fd.ra = 4; fd.rb = 5; fd.imm = 3;
+    CHECK(interp_step(st7, mem7, fd));
+    CHECK(st7.f[3] == 3.5);
+
+    // fmr 6,7 ; fneg 8,9 ; fabs 10,11
+    st7.f[7] = 5.0; st7.f[9] = -3.0; st7.f[11] = -8.0;
+    IrInst mr; mr.op = IrOp::FUnary; mr.rd = 6; mr.ra = 7; mr.imm = 0;
+    IrInst ng; ng.op = IrOp::FUnary; ng.rd = 8; ng.ra = 9; ng.imm = 1;
+    IrInst ab; ab.op = IrOp::FUnary; ab.rd = 10; ab.ra = 11; ab.imm = 2;
+    CHECK(interp_step(st7, mem7, mr));
+    CHECK(interp_step(st7, mem7, ng));
+    CHECK(interp_step(st7, mem7, ab));
+    CHECK(st7.f[6] == 5.0);
+    CHECK(st7.f[8] == 3.0);
+    CHECK(st7.f[10] == 8.0);
 }
 TEST_MAIN("ppc64_interp")

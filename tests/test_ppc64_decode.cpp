@@ -56,5 +56,29 @@ static void run() {
     // Big-endian read helper.
     uint8_t bytes[4] = {0x38, 0x60, 0x00, 0x01};
     CHECK(ppc_read_be32(bytes) == 0x38600001u);
+
+    // Floating point (ground truth from llvm-mc powerpc64):
+    // fadd 0,1,2 = fc01102a ; fdiv 9,10,11 = fd2a5824 ; fmr 12,13 = fd806890
+    {
+        PpcInsn in = ppc_decode(0xfc01102au);
+        CHECK(in.op == PpcOp::Fadd && in.rd == 0 && in.ra == 1 && in.rb == 2);
+    }
+    {
+        PpcInsn in = ppc_decode(0xfd2a5824u);
+        CHECK(in.op == PpcOp::Fdiv && in.rd == 9 && in.ra == 10 && in.rb == 11);
+    }
+    {
+        PpcInsn in = ppc_decode(0xfd806890u);
+        CHECK(in.op == PpcOp::Fmr && in.rd == 12 && in.rb == 13);
+    }
+    // lfs 18,8(3) = c2430008 ; stfs 19,8(3) = d2630008
+    {
+        PpcInsn in = ppc_decode(0xc2430008u);
+        CHECK(in.op == PpcOp::Lfs && in.rd == 18 && in.ra == 3 && in.imm == 8);
+    }
+    {
+        PpcInsn in = ppc_decode(0xd2630008u);
+        CHECK(in.op == PpcOp::Stfs && in.rd == 19 && in.ra == 3 && in.imm == 8);
+    }
 }
 TEST_MAIN("ppc64_decode")

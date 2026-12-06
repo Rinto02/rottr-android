@@ -199,6 +199,9 @@ bool arm64_emit_ir(const IrInst &ir, std::vector<uint32_t> &out) {
         return true;
     case IrOp::BranchCond:
         return false; // not emitted yet
+    case IrOp::FArith: case IrOp::FUnary: case IrOp::FCompare:
+    case IrOp::FLoad: case IrOp::FStore:
+        return false; // FP emission deferred (needs v-register file in executor)
     case IrOp::Unknown:
     default:
         return false;

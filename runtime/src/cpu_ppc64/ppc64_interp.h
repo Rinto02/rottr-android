@@ -32,6 +32,7 @@ struct GuestMemory {
 
 struct InterpState {
     uint64_t r[32] = {};
+    double f[32] = {};   // FP register file (stored as double)
     uint64_t pc = 0;
     uint32_t cr = 0; // condition register (only LT/GT/EQ of cr0 modelled)
     bool halted = false;

@@ -68,6 +68,16 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
         ir.op = IrOp::BranchCond; ir.imm = in.bd; ir.bo = in.bo; ir.bi = in.bi; break;
     case PpcOp::Bclr: case PpcOp::Bcctr:
         ir.op = IrOp::BranchLink; break;
+    case PpcOp::Fadd: ir.op = IrOp::FArith; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; ir.imm = 0; break;
+    case PpcOp::Fsub: ir.op = IrOp::FArith; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; ir.imm = 1; break;
+    case PpcOp::Fmul: ir.op = IrOp::FArith; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; ir.imm = 2; break;
+    case PpcOp::Fdiv: ir.op = IrOp::FArith; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; ir.imm = 3; break;
+    case PpcOp::Fmr:  ir.op = IrOp::FUnary; ir.rd = in.rd; ir.ra = in.rb; ir.imm = 0; break;
+    case PpcOp::Fneg: ir.op = IrOp::FUnary; ir.rd = in.rd; ir.ra = in.rb; ir.imm = 1; break;
+    case PpcOp::Fabs: ir.op = IrOp::FUnary; ir.rd = in.rd; ir.ra = in.rb; ir.imm = 2; break;
+    case PpcOp::Fcmpu: ir.op = IrOp::FCompare; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::Lfs:  ir.op = IrOp::FLoad;  ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Stfs: ir.op = IrOp::FStore; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
     default:
         ir.op = IrOp::Unknown; break;
     }
@@ -117,6 +127,11 @@ const char *ir_op_name(IrOp op) {
     case IrOp::Branch: return "branch";
     case IrOp::BranchCond: return "branch_cond";
     case IrOp::BranchLink: return "branch_link";
+    case IrOp::FArith: return "f_arith";
+    case IrOp::FUnary: return "f_unary";
+    case IrOp::FCompare: return "f_compare";
+    case IrOp::FLoad: return "f_load";
+    case IrOp::FStore: return "f_store";
     case IrOp::Unknown: return "unknown";
     default: return "nop";
     }

@@ -74,6 +74,37 @@ bool interp_step(InterpState &st, GuestMemory &mem, const IrInst &ir) {
     case IrOp::Branch: st.pc = st.pc + uint64_t(ir.imm); return true;
     case IrOp::BranchCond: /* not modelled: treat as not taken */ break;
     case IrOp::BranchLink: st.halted = true; return true;
+    case IrOp::FArith: {
+        double a = st.f[ir.ra & 31], b = st.f[ir.rb & 31];
+        double v = ir.imm == 0 ? a + b : ir.imm == 1 ? a - b : ir.imm == 2 ? a * b : a / b;
+        st.f[ir.rd & 31] = v;
+        break;
+    }
+    case IrOp::FUnary: {
+        double a = st.f[ir.ra & 31];
+        st.f[ir.rd & 31] = ir.imm == 0 ? a : ir.imm == 1 ? -a : (a < 0 ? -a : a);
+        break;
+    }
+    case IrOp::FCompare: {
+        double a = st.f[ir.ra & 31], b = st.f[ir.rb & 31];
+        st.cr = (a < b) ? 0x8 : (a > b ? 0x4 : 0x2);
+        break;
+    }
+    case IrOp::FLoad: {
+        uint32_t bits = uint32_t(mem.load(R(ir.ra) + uint64_t(ir.imm), 4));
+        float fv;
+        static_assert(sizeof(fv) == sizeof(bits), "float32");
+        __builtin_memcpy(&fv, &bits, 4);
+        st.f[ir.rd & 31] = double(fv);
+        break;
+    }
+    case IrOp::FStore: {
+        float fv = float(st.f[ir.rd & 31]);
+        uint32_t bits;
+        __builtin_memcpy(&bits, &fv, 4);
+        mem.store(R(ir.ra) + uint64_t(ir.imm), 4, bits);
+        break;
+    }
     case IrOp::Unknown: return false;
     }
     st.pc += 4;

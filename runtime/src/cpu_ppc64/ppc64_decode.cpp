@@ -54,9 +54,26 @@ PpcInsn ppc_decode(uint32_t w) {
     case 44: in.op = PpcOp::Ld;   goto dform;
     case 46: in.op = PpcOp::Std;  goto dform;
     case 47: in.op = PpcOp::Stdu; goto dform;
+    case 48: in.op = PpcOp::Lfs;  goto dform;
+    case 52: in.op = PpcOp::Stfs; goto dform;
+    case 59: case 63: goto fpu; // single/double A-form
     default: break;
     }
     goto xform;
+fpu:
+    in.form = PpcForm::AForm;
+    in.rd = rd; in.ra = ra; in.rb = rb;
+    switch ((w >> 1) & 0x3FF) {
+    case 21: in.op = PpcOp::Fadd; return in;
+    case 20: in.op = PpcOp::Fsub; return in;
+    case 25: in.op = PpcOp::Fmul; return in;
+    case 18: in.op = PpcOp::Fdiv; return in;
+    case 72: in.op = PpcOp::Fmr;  return in;
+    case 40: in.op = PpcOp::Fneg; return in;
+    case 264: in.op = PpcOp::Fabs; return in;
+    case 0: in.op = PpcOp::Fcmpu; return in;
+    default: in.op = PpcOp::Unknown; return in;
+    }
 dform:
     in.form = PpcForm::DForm;
     in.rd = rd; in.ra = ra; in.rb = rb; in.imm = d_imm();
@@ -195,6 +212,16 @@ const char *ppc_op_name(PpcOp op) {
     case PpcOp::Bc: return "bc";
     case PpcOp::Bclr: return "bclr";
     case PpcOp::Bcctr: return "bcctr";
+    case PpcOp::Fadd: return "fadd";
+    case PpcOp::Fsub: return "fsub";
+    case PpcOp::Fmul: return "fmul";
+    case PpcOp::Fdiv: return "fdiv";
+    case PpcOp::Fmr: return "fmr";
+    case PpcOp::Fneg: return "fneg";
+    case PpcOp::Fabs: return "fabs";
+    case PpcOp::Fcmpu: return "fcmpu";
+    case PpcOp::Lfs: return "lfs";
+    case PpcOp::Stfs: return "stfs";
     default: return "unknown";
     }
 }

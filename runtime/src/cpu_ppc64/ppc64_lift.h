@@ -40,6 +40,12 @@ enum class IrOp {
     Branch,   // pc = pc + imm
     BranchCond, // conditional branch (bo/bi/bd)
     BranchLink, // bclr/bcctr (return)
+    // floating point
+    FArith,   // fd = fa <op> fb  (op in imm: 0 add,1 sub,2 mul,3 div)
+    FUnary,   // fd = f(ra)      (imm: 0 mr,1 neg,2 abs)
+    FCompare, // fcmpu ra, rb -> cr
+    FLoad,    // fd = float mem[ra+imm]
+    FStore,   // mem[ra+imm] = float fd
     Unknown,
 };
 
