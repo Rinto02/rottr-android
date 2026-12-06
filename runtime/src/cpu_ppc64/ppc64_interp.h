@@ -6,27 +6,33 @@
 #pragma once
 
 #include "cpu_ppc64/ppc64_lift.h"
+#include "cpu_ppc64/ppc_memory.h"
 
 #include <cstdint>
 #include <vector>
 
 namespace rottr {
 
-// Flat little-endian guest memory addressed by 64-bit guest pointers.
+// Flat big-endian guest memory addressed by 64-bit guest pointers. Byte order
+// and bounds checks live in BigEndianMem, the single guest access path.
 struct GuestMemory {
     std::vector<uint8_t> bytes;
 
     void resize(uint64_t n) { bytes.assign(size_t(n), 0); }
 
+    BigEndianMem view() {
+        return BigEndianMem(bytes.data(), uint64_t(bytes.size()));
+    }
+    BigEndianMem view() const {
+        return BigEndianMem(const_cast<uint8_t *>(bytes.data()),
+                            uint64_t(bytes.size()));
+    }
+
     uint64_t load(uint64_t addr, int size) const {
-        uint64_t v = 0;
-        for (int i = 0; i < size; ++i)
-            v |= uint64_t(bytes[size_t(addr + i)]) << (8 * i);
-        return v;
+        return view().load(addr, unsigned(size));
     }
     void store(uint64_t addr, int size, uint64_t v) {
-        for (int i = 0; i < size; ++i)
-            bytes[size_t(addr + i)] = uint8_t(v >> (8 * i));
+        view().store(addr, unsigned(size), v);
     }
 };
 

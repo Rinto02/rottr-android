@@ -69,6 +69,10 @@ if(ROTTR_BUILD_HOST_TESTS)
   add_executable(test_ppc_context tests/test_ppc_context.cpp)
   target_link_libraries(test_ppc_context PRIVATE rottr_core)
   add_test(NAME ppc_context COMMAND test_ppc_context)
+
+  add_executable(test_ppc_memory tests/test_ppc_memory.cpp)
+  target_link_libraries(test_ppc_memory PRIVATE rottr_core)
+  add_test(NAME ppc_memory COMMAND test_ppc_memory)
 endif()
 
 # ---- standalone CLI (always built) ----------------------------------------
