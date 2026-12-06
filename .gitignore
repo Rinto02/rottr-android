@@ -27,3 +27,7 @@ __pycache__/
 *.pyc
 # Local-only manifests of the user game files
 analysis/local/
+
+# The extracted game folder itself (copyrighted data, never tracked)
+/Rise/
+

@@ -65,6 +65,10 @@ if(ROTTR_BUILD_HOST_TESTS)
   add_executable(test_xbox_imports tests/test_xbox_imports.cpp)
   target_link_libraries(test_xbox_imports PRIVATE rottr_core)
   add_test(NAME xbox_imports COMMAND test_xbox_imports)
+
+  add_executable(test_ppc_context tests/test_ppc_context.cpp)
+  target_link_libraries(test_ppc_context PRIVATE rottr_core)
+  add_test(NAME ppc_context COMMAND test_ppc_context)
 endif()
 
 # ---- standalone CLI (always built) ----------------------------------------
