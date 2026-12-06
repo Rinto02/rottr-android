@@ -18,11 +18,18 @@ Setup is already done. The game files are on the user's phone, outside the repo.
 
 ## 2. Verified facts about the real decrypted file (measured, not assumed)
 
-- Valid decrypted XEX: header `XEX2`, PE image at file offset `0x4000`, `MZ` there,
-  basic (uncompressed) layout, so file offset = `0x4000` + image RVA.
-- Entry `0x82b00790`, image base `0x82000000`. `.text` is RVA `0x170000`, size
-  `0xb9db4c`, which is 3,045,075 instruction words. The first words at the entry
-  match `test_real_entry_block`.
+- Valid decrypted XEX: header `XEX2`, PE image at file offset `0x4000`, `MZ` there.
+  The PE section table is **packed**: sections are contiguous in the file at
+  their raw pointers, which are smaller than their RVAs (`.text` RVA `0x170000`,
+  raw pointer `0x160600`). So a guest address maps to
+  `0x4000 + raw_pointer + (rva - section_rva)`; `0x4000 + rva` is **wrong** and
+  points 0xfa00 further into `.text`.
+- Entry `0x82b00790` (absolute VA in the optional header; the loader normalises
+  it to RVA `0x00b00790`), image base `0x82000000`. `.text` is RVA `0x170000`,
+  size `0xb9db4c` = 3,045,075 instruction words; the entry is at file `0xaf4d90`.
+  Its first word is `xor`, the second `twi` (opcode 3, not decoded yet), so a
+  block started at the entry currently holds one instruction. `docs/TODO.md` A2
+  and `test_real_entry_block` (run with `XEX=...`) cover this.
 - Sections: `.rdata .pdata .shader .text .data .XBMOVIE .tls .XEXID .idata .XBLD .reloc`.
   `.pdata` (`0xab000`, `0x3d968` bytes) should list function start addresses and sizes (verify the
   entry format on the real file first): try it for function discovery before Ghidra.

@@ -17,17 +17,22 @@ the commit message or report. One task per commit, message ends with `[skip ci]`
 
 ## A. Foundation (nothing boots until this is right)
 
-- [ ] **A1. Track game files.** `python3 tools/game_files.py scan`.
+- [x] **A1. Track game files.** `python3 tools/game_files.py scan`.
   Done when: it prints the file count and `analysis/local/game_manifest.json` exists
   (it must stay untracked).
-- [ ] **A2. Baseline audit.** Build `rottr_decode_dump`; run
+  Done: `scanned 84 files -> analysis/local/game_manifest.json` (git-ignored).
+- [x] **A2. Baseline audit.** Build `rottr_decode_dump`; run
   `python3 tools/decode_audit.py $XEX --dump <build>/rottr_decode_dump`.
   Done when: `misdecoded classes: 0` (needs `llvm-mc`: use proot if Termux lacks it).
-- [ ] **A3. CPU context.** Add `PpcContext` (r0-r31, f0-f31, v0-v127, CR 8x4 bits,
+  Done: `words in .text: 3045075   decoded: 2583924   still UNKNOWN: 461151`,
+  `misdecoded classes: 0 (0 words)`.
+- [x] **A3. CPU context.** Add `PpcContext` (r0-r31, f0-f31, v0-v127, CR 8x4 bits,
   LR, CTR, XER with carry, FPSCR). Done when: a unit test sets/reads every field.
-- [ ] **A4. Big-endian guest memory.** Load/store helpers for 1/2/4/8 bytes with
+  Done: `runtime/src/cpu_ppc64/ppc_context.h`, `ppc_context: 624 checks, 0 failures`.
+- [x] **A4. Big-endian guest memory.** Load/store helpers for 1/2/4/8 bytes with
   byte swap; no native-endian access anywhere in the interpreter.
   Done when: test stores `0x11223344` and the 4 bytes read back are 11 22 33 44.
+  Done: `runtime/src/cpu_ppc64/ppc_memory.h`, `ppc_memory: 33 checks, 0 failures`.
 - [ ] **A5. Re-lift existing instructions correctly** on that model: `lwz` 4 bytes
   zero-extended, `lha` sign-extended, update forms write back the base register,
   record bit (`.`) sets CR0, `addic`/`subfc` carry, `cmpw/cmplw/cmpwi/cmplwi` set CR.
