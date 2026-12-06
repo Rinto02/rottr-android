@@ -15,6 +15,7 @@ MASTER_PLAN section 6). Do not check a box because the code compiles.
 - [x] `parse_xex_image` maps the image at 0x82000000 (test_xex_image).
 - [x] Parses the embedded PE32 section table (11 sections incl .text/.data/.idata).
 - [x] `xex_map_guest` lays sections into flat guest memory (zero-fill to vsize).
+- [x] Xbox module registry binds all 19 libraries (XBOXKRNL..LINK) + UNIMPL log.
 - [ ] Loader binds imports for all 19 libraries to the Xbox OS layer.
 - [ ] Guest memory holds the zero-filled virtual_size for each section.
 

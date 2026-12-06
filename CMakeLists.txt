@@ -10,6 +10,7 @@ option(ROTTR_BUILD_HOST_TESTS "Build host-side tests" ON)
 add_library(rottr_core STATIC
     runtime/src/loader/xex_image.cpp
     runtime/src/xbox/xbox_abi.cpp
+    runtime/src/xbox/xbox_modules.cpp
     runtime/src/cpu_ppc64/ppc64_decode.cpp
     runtime/src/cpu_ppc64/ppc64_lift.cpp
     runtime/src/cpu_ppc64/ppc64_interp.cpp
@@ -55,6 +56,10 @@ if(ROTTR_BUILD_HOST_TESTS)
   add_executable(test_real_entry_block tests/test_real_entry_block.cpp)
   target_link_libraries(test_real_entry_block PRIVATE rottr_core)
   add_test(NAME real_entry_block COMMAND test_real_entry_block)
+
+  add_executable(test_xbox_modules tests/test_xbox_modules.cpp)
+  target_link_libraries(test_xbox_modules PRIVATE rottr_core)
+  add_test(NAME xbox_modules COMMAND test_xbox_modules)
 endif()
 
 # ---- standalone CLI (always built) ----------------------------------------
