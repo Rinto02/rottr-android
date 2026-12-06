@@ -37,8 +37,14 @@ MASTER_PLAN section 6). Do not check a box because the code compiles.
 - [ ] PPC64 interpreter reference passes the same block (cross-check).
 
 ## M3 - Device (D3D9 -> DXVK -> Vulkan)
+- [x] D3D9 dispatch skeleton (`d3d9_dispatch`): Direct3DCreate9 -> DXVK d3d9, UNIMPL log.
+- [x] Android JNI bridge + Kotlin NativeBridge + gradle scaffold.
 - [ ] `D3D9LTCG` Direct3DCreate9 / CreateDevice succeeds through DXVK d3d9.
 - [ ] Phone log shows the DXVK d3d9 device created (hr=0).
+
+## FPU (M2 support)
+- [x] fadd/fsub/fmul/fdiv/fmr/fneg/fabs/fcmpu/lfs/stfs: decode+lift+interpret.
+- [ ] arm64 FP emission (needs v-register file in executor).
 
 ## M4 - Frame
 - [ ] The game itself presents a frame (BOOT_OK from the game's Present).
