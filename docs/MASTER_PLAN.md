@@ -39,6 +39,14 @@ Without a key, M0 cannot be reached and no later milestone is meaningful. The
 tool and the loader are built and tested against synthetic decrypted fixtures
 so that all host tests pass without the real key.
 
+### Title update (TU3)
+
+`tu00000003_00000000` (LIVE container) is the game's **data** update: 33
+`bigfile.update*.tiger` archives + `.nfo` manifests (entropy 4.68). It contains
+**no replacement executable** — it does not satisfy M0. Use
+`python3 tools/tu_analyze.py tu00000003_00000000` to list its archives. The
+runtime mounts these at M4/M5 from the game data folder.
+
 ## 3. Reuse, don't rebuild
 
 Reuse from successful projects rather than writing everything from scratch:

@@ -13,6 +13,11 @@ decrypted.xex
 key*.txt
 *.key
 
+# Title update packages (copyrighted game data) - NEVER commit
+/tu*
+*.tiger
+*.nfo
+
 # Analysis output that embeds game facts
 analysis/*.report.json
 !analysis/default.report.json

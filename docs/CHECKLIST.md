@@ -8,6 +8,7 @@ MASTER_PLAN section 6). Do not check a box because the code compiles.
 - [ ] `python3 tools/xex_decrypt.py default.xex decrypted.xex --key-file key.bin`
 - [ ] `python3 tools/xex_analyze.py decrypted.xex --decrypted` resolves
       per-function import names (imports_resolved=true).
+- [x] TU3 present (`tu00000003_00000000`, data only, not an exe) - mount at M4/M5.
 
 ## M1 - Load
 - [ ] `parse_xex_image` maps the image at 0x82000000 (test_xex_image).
