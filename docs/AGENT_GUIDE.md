@@ -1,0 +1,125 @@
+# Agent guide: what to do next, and what is really true today
+
+For the coding agent working in this repo. Read all of it before changing code.
+Setup is already done. The game files are on the user's phone, outside the repo.
+
+## 1. Game files (never in the repo)
+
+- The user will give you the folder path. Export it once per session:
+  `export ROTTR_GAME_DIR=/path/to/game`
+- Track the files: `python3 tools/game_files.py scan` (first time), then
+  `python3 tools/game_files.py check` before each work session. It stores sizes
+  and SHA-256 hashes in `analysis/local/` (git-ignored). If a file changed,
+  re-run the analysis steps instead of trusting old results.
+- The decrypted executable is `decrypted_default.xex`; TU3 is the title update
+  folder `tu00000003_00000000` (data archives only, no executable).
+- Never `git add` game files, keys or TU data. Run `git status` before every
+  commit. Never paste game bytes into issues or logs; counts and addresses only.
+
+## 2. Verified facts about the real decrypted file (measured, not assumed)
+
+- Valid decrypted XEX: header `XEX2`, PE image at file offset `0x4000`, `MZ` there,
+  basic (uncompressed) layout, so file offset = `0x4000` + image RVA.
+- Entry `0x82b00790`, image base `0x82000000`. `.text` is RVA `0x170000`, size
+  `0xb9db4c`, which is 3,045,075 instruction words. The first words at the entry
+  match `test_real_entry_block`.
+- Sections: `.rdata .pdata .shader .text .data .XBMOVIE .tls .XEXID .idata .XBLD .reloc`.
+  `.pdata` (`0xab000`, `0x3d968` bytes) should list function start addresses and sizes (verify the
+  entry format on the real file first): try it for function discovery before Ghidra.
+
+## 3. What was wrong and is now fixed (decoder)
+
+The previous decoder had invented opcode numbers and swapped registers. On the
+real `.text` about 559,000 words (18%) decoded as the wrong instruction, for
+example `lbz` as `lha`, `lhz` as `sth`, `lwzx` as `sraw`, `bcctr` as `bclr`.
+The old tests passed because they encoded the same mistakes.
+
+Now fixed, and proved by `tools/decode_audit.py` (0 misdecoded classes against
+`llvm-mc` over the whole `.text`):
+
+- Convention: `PpcInsn.rd` is always the destination, `ra` the first source,
+  `rb` the second. Logical, shift, rotate and extend instructions swap the
+  manual's rS/rA fields to match.
+- Logical immediates are zero-extended. `bc` displacement is signed bytes.
+- Guest `r31` no longer maps to arm `x31` (the zero register); it maps to `x17`.
+
+Run the audit after ANY decoder change:
+```
+cmake --build build/host --target rottr_decode_dump
+python3 tools/decode_audit.py $ROTTR_GAME_DIR/../decrypted_default.xex --dump build/host/rottr_decode_dump
+```
+(use the real path of your decrypted file). It must print `misdecoded classes: 0`.
+It checks instruction names, not register fields: still add a test per new
+instruction with fields checked against `llvm-mc`.
+
+## 4. What is still NOT real (do not claim otherwise)
+
+The IR, interpreter and emitter are a toy and cannot run the game yet:
+
+- Memory is little-endian and native. PowerPC is big-endian: every load/store
+  needs a byte swap.
+- `lwz`, `lwa`, `ld` are all emitted as 8-byte loads; `lha` is not sign-extended;
+  update forms (`stwu`, `lhau`) ignore the base-register update.
+- Condition register, link register, count register, XER and carry are not
+  modelled. Conditional branches (`bc`) are not emitted. `bl`, `bclr` and `bcctr`
+  are not calls/returns with a real link register.
+- Guest `r30` maps to arm `x30` (the arm link register). The one-to-one register
+  mapping must be replaced by a CPU context struct in memory.
+- Floating point and all vector instructions are not emitted. Primary opcode 59
+  (single precision) is not decoded.
+- 461,151 words (15%) still decode as UNKNOWN. Biggest classes: `mtlr`, `mflr`,
+  `cmplw`, `cmpw`, `lwzx`, `stwx`, `lfd`, `stfd`, `mulli`, `addic`, `fmuls`,
+  `fadds`, `fsubs`, `fmadds`, `frsp`, `fcfid`, `fsel`, `extsb`, `extsh`,
+  `cntlzw`, `slw`, `subfe`, `twi`, `clrldi`, `divwu`, plus about 118,000 words
+  that are VMX128 vector instructions or data inside `.text` (llvm-mc cannot
+  decode VMX128 correctly).
+
+## 5. Steps to complete, in order
+
+Each step ends with a test that fails before the change and passes after, plus a
+real-binary check. One blocker per commit, `[skip ci]`.
+
+1. **Redesign the CPU model.** One `PpcContext` struct (r0-r31 as 64-bit, f0-f31,
+   v0-v127, CR as 8 fields, LR, CTR, XER with carry, FPSCR). Guest memory access
+   goes through big-endian load/store helpers. The interpreter is the reference.
+2. **Re-lift and re-test the existing instructions** on that model: widths,
+   sign extension, update forms, record bits (`.`), carry, branches with LR/CTR.
+   Cross-check interpreter against `llvm-mc` encodings and hand-computed results.
+3. **Cover the UNKNOWN list in section 4 by frequency.** Run `tools/census.py`
+   and `tools/decode_audit.py` after each batch.
+4. **Function discovery** from `.pdata` entries plus the entry point; write a
+   function table (address, size). Check it against Ghidra output in CI.
+5. **XEX imports.** Extend `tools/xex_analyze.py` with `--decrypted` to read the
+   import table and resolve ordinals to names per library (`imports_resolved=true`).
+6. **Loader + Xbox OS layer.** Map sections at `0x82000000`; implement the
+   kernel functions in the order the boot calls them. Unimplemented functions log
+   `UNIMPL module!function` and return a documented failure.
+7. **Run the entry point** and fix each stop until it reaches the engine.
+8. **Graphics** (`d3d9` via DXVK), then data (TU3 archives), audio/video, input,
+   menu. See `docs/CHECKLIST.md` for the proof each milestone needs.
+
+## 6. Runtime patches (to reach boot sooner, honestly)
+
+Allowed, because the original files stay untouched:
+
+- A patch table in the repo (for example `patches/*.toml`) that the recompiler
+  or loader applies at run time: replace one guest function with a host
+  implementation, or skip a call whose subsystem is not needed yet (telemetry,
+  crash reporting, network sign-in screens).
+- Every patch has: a name, the guest address, the reason, and a removal
+  condition. When applied it logs `PATCH <name> applied at <addr>`.
+- A patch may implement a function for real, or fail it in the documented way.
+  It must never make a check look successful.
+
+Not allowed:
+
+- Editing, repacking or redistributing the user's game files or the TU data.
+- Forging licence, signature, profile or online checks, or returning fake
+  success so a milestone box can be ticked.
+- Hiding an unimplemented function. Patched boots must be reported as
+  "booted with patches: <list>".
+
+## 7. Reporting format
+
+After each task, report four separate lines: written / host-tested / audit result
+(`decode_audit` numbers) / phone-tested. Say "not tested" when it is not.

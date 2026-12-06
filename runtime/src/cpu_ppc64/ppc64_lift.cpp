@@ -32,6 +32,7 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
     case PpcOp::Xor: ir.op = IrOp::Xor; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
     case PpcOp::Nor: ir.op = IrOp::Nor; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
     case PpcOp::Ori:  ir.op = IrOp::OrImm;  ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Oris: ir.op = IrOp::OrImm;  ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm << 16; break;
     case PpcOp::Xori: ir.op = IrOp::XorImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::Xoris: ir.op = IrOp::XorImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm << 16; break;
     case PpcOp::Andi: ir.op = IrOp::AndImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
@@ -56,12 +57,13 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
         ir.op = IrOp::RotMask; ir.rd = in.rd; ir.ra = in.ra;
         ir.sh = in.sh; ir.mb = in.mb; ir.me = in.me; break;
     case PpcOp::Rlwimi:
-        ir.op = IrOp::RotInsert; ir.rd = in.ra; ir.ra = in.ra;
-        ir.rb = in.rd; ir.sh = in.sh; ir.mb = in.mb; ir.me = in.me; break;
+        // rlwimi rA,rS: dest and old value are rA (in.rd), the source is rS (in.ra).
+        ir.op = IrOp::RotInsert; ir.rd = in.rd; ir.ra = in.rd;
+        ir.rb = in.ra; ir.sh = in.sh; ir.mb = in.mb; ir.me = in.me; break;
     case PpcOp::Srawi:
         ir.op = IrOp::Srawi; ir.rd = in.rd; ir.ra = in.ra; ir.sh = in.sh; break;
     case PpcOp::Extsw:
-        ir.op = IrOp::Extsw; ir.rd = in.ra; ir.ra = in.rd; break; // extsw rD,rA
+        ir.op = IrOp::Extsw; ir.rd = in.rd; ir.ra = in.ra; break; // extsw rA,rS
     case PpcOp::B:
         ir.op = IrOp::Branch; ir.imm = in.imm; break;
     case PpcOp::Bc:

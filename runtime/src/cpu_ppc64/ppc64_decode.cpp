@@ -9,154 +9,177 @@ static int64_t sext(uint32_t v, int bits) {
     return (int64_t)((v ^ m) - m);
 }
 
-// Handles X-form / XO-form / M-form / branch (defined below).
-PpcInsn ppc_decode_ext(PpcInsn &in, uint32_t op, int rd, int ra, int rb);
-
+// Register-field convention used by every PpcInsn:
+//   rd = the DESTINATION register (or the store source / compare field),
+//   ra = the first SOURCE register, rb = the second source register.
+// The PowerPC manual names bits 6-10 "rS" and bits 11-15 "rA" for logical,
+// shift, rotate and extend instructions, where rA is the destination. For those
+// classes the two fields are swapped here, so `rd` is always the destination.
+// Opcode and extended-opcode numbers follow the PowerPC ISA and are checked
+// against llvm-mc over a real game binary by tools/decode_audit.py.
 PpcInsn ppc_decode(uint32_t w) {
     PpcInsn in;
     in.raw = w;
-    const uint32_t op = w >> 26; // primary opcode (6 bits)
-    auto d_imm = [&]() { return sext(w & 0xFFFF, 16); };
-    const int rd = int((w >> 21) & 31);
-    const int ra = int((w >> 16) & 31);
-    const int rb = int((w >> 11) & 31);
+    const uint32_t op = w >> 26;               // primary opcode (6 bits)
+    const int f1 = int((w >> 21) & 31);        // bits 6-10  (rD / rS / BO / frD)
+    const int f2 = int((w >> 16) & 31);        // bits 11-15 (rA / BI)
+    const int f3 = int((w >> 11) & 31);        // bits 16-20 (rB / SH / frB)
+    const int64_t simm = sext(w & 0xFFFF, 16);
+    const int64_t uimm = int64_t(w & 0xFFFF);
+
+    auto dform = [&](PpcOp o) {
+        in.form = PpcForm::DForm;
+        in.op = o;
+        in.rd = f1; in.ra = f2; in.rb = f3; in.imm = simm;
+        return in;
+    };
+    // Logical D-form (ori/xori/andi...): rA is the destination, rS the source,
+    // and the 16-bit immediate is zero-extended.
+    auto logicalD = [&](PpcOp o) {
+        in.form = PpcForm::DForm;
+        in.op = o;
+        in.rd = f2; in.ra = f1; in.imm = uimm;
+        return in;
+    };
 
     switch (op) {
     case 14: // addi / li
-        in.form = PpcForm::DForm;
-        in.rd = rd; in.ra = ra; in.imm = d_imm();
-        in.op = (ra == 0) ? PpcOp::Li : PpcOp::Addi;
+        dform((f2 == 0) ? PpcOp::Li : PpcOp::Addi);
         return in;
     case 15: // addis / lis
-        in.form = PpcForm::DForm;
-        in.rd = rd; in.ra = ra; in.imm = d_imm();
-        in.op = (ra == 0) ? PpcOp::Lis : PpcOp::Addis;
+        dform((f2 == 0) ? PpcOp::Lis : PpcOp::Addis);
         return in;
-    case 11: in.form = PpcForm::DForm; in.rd = rd; in.ra = ra; in.imm = d_imm(); in.op = PpcOp::Cmpi; return in;
-    case 10: in.form = PpcForm::DForm; in.rd = rd; in.ra = ra; in.imm = d_imm(); in.op = PpcOp::Cmpl; return in;
-    case 24: in.op = PpcOp::Ori;  goto dform;
-    case 25: in.op = PpcOp::Xori; goto dform;
-    case 27: in.op = PpcOp::Xoris; goto dform;
-    case 28: in.op = PpcOp::Andi; goto dform;
-    case 29: in.op = PpcOp::Andis; goto dform;
-    case 32: in.op = PpcOp::Lwz;  goto dform;
-    case 33: in.op = PpcOp::Lbz;  goto dform;
-    case 34: in.op = PpcOp::Lha;  goto dform;
-    case 35: in.op = PpcOp::Lhz;  goto dform;
-    case 36: in.op = PpcOp::Stw;  goto dform;
-    case 38: in.op = PpcOp::Stb;  goto dform;
-    case 40: in.op = PpcOp::Sth;  goto dform;
-    case 37: in.op = PpcOp::Stwu; goto dform;
-    case 39: in.op = PpcOp::Stbu; goto dform;
-    case 41: in.op = PpcOp::Sthu; goto dform;
-    case 42: in.op = PpcOp::Lwa;  goto dform;
-    case 43: in.op = PpcOp::Lhau; goto dform;
-    case 44: in.op = PpcOp::Ld;   goto dform;
-    case 46: in.op = PpcOp::Std;  goto dform;
-    case 47: in.op = PpcOp::Stdu; goto dform;
-    case 48: in.op = PpcOp::Lfs;  goto dform;
-    case 52: in.op = PpcOp::Stfs; goto dform;
-    case 59: case 63: goto fpu; // single/double A-form
-    default: break;
-    }
-    goto xform;
-fpu:
-    in.form = PpcForm::AForm;
-    in.rd = rd; in.ra = ra; in.rb = rb;
-    switch ((w >> 1) & 0x3FF) {
-    case 21: in.op = PpcOp::Fadd; return in;
-    case 20: in.op = PpcOp::Fsub; return in;
-    case 25: in.op = PpcOp::Fmul; return in;
-    case 18: in.op = PpcOp::Fdiv; return in;
-    case 72: in.op = PpcOp::Fmr;  return in;
-    case 40: in.op = PpcOp::Fneg; return in;
-    case 264: in.op = PpcOp::Fabs; return in;
-    case 0: in.op = PpcOp::Fcmpu; return in;
-    default: in.op = PpcOp::Unknown; return in;
-    }
-dform:
-    in.form = PpcForm::DForm;
-    in.rd = rd; in.ra = ra; in.rb = rb; in.imm = d_imm();
-    return in;
-xform:
-    return ppc_decode_ext(in, op, rd, ra, rb);
-}
-
-PpcInsn ppc_decode_ext(PpcInsn &in, uint32_t op, int rd, int ra, int rb) {
-    const uint32_t w = in.raw;
-    const uint32_t xo = (w >> 1) & 0x3FF;
-
-    // M-form rlwinm: primary 21.
-    if (op == 21) {
-        in.form = PpcForm::MForm;
-        in.rd = rd; in.ra = ra;
-        in.sh = (w >> 11) & 31;
-        in.mb = (w >> 6) & 31;
-        in.me = (w >> 1) & 31;
-        in.rc = int(w & 1);
-        in.op = PpcOp::Rlwinm;
+    case 10: // cmpli (zero-extended immediate)
+        dform(PpcOp::Cmpl);
+        in.imm = uimm;
+        return in;
+    case 11: return dform(PpcOp::Cmpi);
+    case 24: return logicalD(PpcOp::Ori);
+    case 25: return logicalD(PpcOp::Oris);
+    case 26: return logicalD(PpcOp::Xori);
+    case 27: return logicalD(PpcOp::Xoris);
+    case 28: return logicalD(PpcOp::Andi);
+    case 29: return logicalD(PpcOp::Andis);
+    case 32: return dform(PpcOp::Lwz);
+    case 34: return dform(PpcOp::Lbz);
+    case 40: return dform(PpcOp::Lhz);
+    case 42: return dform(PpcOp::Lha);
+    case 43: return dform(PpcOp::Lhau);
+    case 36: return dform(PpcOp::Stw);
+    case 37: return dform(PpcOp::Stwu);
+    case 38: return dform(PpcOp::Stb);
+    case 39: return dform(PpcOp::Stbu);
+    case 44: return dform(PpcOp::Sth);
+    case 45: return dform(PpcOp::Sthu);
+    case 48: return dform(PpcOp::Lfs);
+    case 52: return dform(PpcOp::Stfs);
+    case 58: { // DS-form: ld / ldu / lwa
+        const uint32_t sub = w & 3;
+        dform(sub == 0 ? PpcOp::Ld : (sub == 2 ? PpcOp::Lwa : PpcOp::Unknown));
+        in.imm = sext(w & 0xFFFC, 16);
         return in;
     }
-    // M-form rlwimi: primary 20 (insert rotate+mask into rA).
-    if (op == 20) {
-        in.form = PpcForm::MForm;
-        in.rd = rd; in.ra = ra;
-        in.sh = (w >> 11) & 31;
-        in.mb = (w >> 6) & 31;
-        in.me = (w >> 1) & 31;
-        in.rc = int(w & 1);
-        in.op = PpcOp::Rlwimi;
+    case 62: { // DS-form: std / stdu
+        const uint32_t sub = w & 3;
+        dform(sub == 0 ? PpcOp::Std : (sub == 1 ? PpcOp::Stdu : PpcOp::Unknown));
+        in.imm = sext(w & 0xFFFC, 16);
         return in;
     }
-    // Branches.
-    if (op == 18) { // b
+    case 59: case 63: { // floating point
+        in.form = PpcForm::AForm;
+        in.rd = f1; in.ra = f2; in.rb = f3;
+        const uint32_t xo5 = (w >> 1) & 0x1F;
+        const uint32_t xo10 = (w >> 1) & 0x3FF;
+        if (op == 63) {
+            // A-form (5-bit extended opcode). fmul takes frC (bits 21-25).
+            switch (xo5) {
+            case 18: in.op = PpcOp::Fdiv; return in;
+            case 20: in.op = PpcOp::Fsub; return in;
+            case 21: in.op = PpcOp::Fadd; return in;
+            case 25: in.op = PpcOp::Fmul; in.rb = int((w >> 6) & 31); return in;
+            default: break;
+            }
+            switch (xo10) {
+            case 0:   in.op = PpcOp::Fcmpu; return in;
+            case 40:  in.op = PpcOp::Fneg;  return in;
+            case 72:  in.op = PpcOp::Fmr;   return in;
+            case 264: in.op = PpcOp::Fabs;  return in;
+            default: break;
+            }
+        }
+        // Single-precision (primary 59) forms are not modelled yet.
+        in.op = PpcOp::Unknown;
+        return in;
+    }
+    case 16: // bc
         in.form = PpcForm::BForm;
-        in.lk = int(w & 1);
-        in.aa = int((w >> 1) & 1);
+        in.bo = f1;
+        in.bi = f2;
+        in.bd = int(sext(w & 0xFFFC, 16)); // signed byte displacement
+        in.lk = uint8_t(w & 1);
+        in.aa = uint8_t((w >> 1) & 1);
+        in.op = PpcOp::Bc;
+        return in;
+    case 18: // b
+        in.form = PpcForm::BForm;
+        in.lk = uint8_t(w & 1);
+        in.aa = uint8_t((w >> 1) & 1);
         in.imm = sext(w & 0x03FFFFFC, 26);
         in.op = PpcOp::B;
         return in;
-    }
-    if (op == 16) { // bc
+    case 19: { // bclr / bcctr (10-bit extended opcode)
+        const uint32_t xo = (w >> 1) & 0x3FF;
         in.form = PpcForm::BForm;
-        in.bo = int((w >> 21) & 31);
-        in.bi = int((w >> 16) & 31);
-        in.bd = int((w >> 2) & 0x3FFF);
-        in.lk = int(w & 1);
-        in.aa = int((w >> 1) & 1);
-        in.op = PpcOp::Bc;
+        in.bo = f1; in.bi = f2;
+        in.lk = uint8_t(w & 1);
+        if (xo == 16)       in.op = PpcOp::Bclr;
+        else if (xo == 528) in.op = PpcOp::Bcctr;
+        else                in.op = PpcOp::Unknown;
         return in;
     }
-    if (op == 19) {
-        const uint32_t xo9 = (w >> 1) & 0x1FF;
-        if (xo9 == 16)  { in.form = PpcForm::BForm; in.op = PpcOp::Bclr;  in.lk = int(w & 1); return in; }
-        if (xo9 == 528) { in.form = PpcForm::BForm; in.op = PpcOp::Bcctr; in.lk = int(w & 1); return in; }
-    }
-    if (op == 31) {
-        const uint32_t xo9 = (w >> 1) & 0x1FF;
-        // XO-form first.
-        in.rd = rd; in.ra = ra; in.rb = rb;
-        in.oe = int((w >> 10) & 1);
+    case 20: case 21: // rlwimi / rlwinm: rA = dest, rS = source
+        in.form = PpcForm::MForm;
+        in.rd = f2; in.ra = f1;
+        in.sh = uint32_t(f3);
+        in.mb = (w >> 6) & 31;
+        in.me = (w >> 1) & 31;
         in.rc = int(w & 1);
-        switch (xo9) {
-        case 266: in.form = PpcForm::XOForm; in.op = in.oe ? PpcOp::Addo : PpcOp::Add; return in;
-        case 40:  in.form = PpcForm::XOForm; in.op = in.oe ? PpcOp::Subfo : PpcOp::Subf; return in;
-        case 476: in.form = PpcForm::XOForm; in.op = in.oe ? PpcOp::Nego : PpcOp::Neg; return in;
-        case 235: in.form = PpcForm::XOForm; in.op = in.oe ? PpcOp::Mullwo : PpcOp::Mullw; return in;
-        default: break;
-        }
-        // Logical X-form.
-        in.form = PpcForm::XForm;
-        switch (xo) {
-        case 28:  in.op = PpcOp::And; return in;
-        case 444: in.op = PpcOp::Or;  return in;
-        case 316: in.op = PpcOp::Xor; return in;
-        case 124: in.op = PpcOp::Nor; return in;
-        case 23:  in.op = PpcOp::Sraw;  return in;
-        case 24:  in.op = PpcOp::Extsw; return in;
-        case 824: in.op = PpcOp::Srawi; return in;
-        default: break;
-        }
+        in.op = (op == 20) ? PpcOp::Rlwimi : PpcOp::Rlwinm;
+        return in;
+    case 31: break;
+    default:
+        in.op = PpcOp::Unknown;
+        return in;
+    }
+
+    // Primary opcode 31: XO-form arithmetic (9-bit opcode, bit 10 is OE) and
+    // X-form logical/shift/extend (10-bit opcode).
+    const uint32_t xo9 = (w >> 1) & 0x1FF;
+    const uint32_t xo = (w >> 1) & 0x3FF;
+    in.rc = int(w & 1);
+    in.oe = int((w >> 10) & 1);
+    switch (xo9) {
+    case 266: case 40: case 104: case 235: // add, subf, neg, mullw
+        in.form = PpcForm::XOForm;
+        in.rd = f1; in.ra = f2; in.rb = f3;
+        if (xo9 == 266)      in.op = in.oe ? PpcOp::Addo  : PpcOp::Add;
+        else if (xo9 == 40)  in.op = in.oe ? PpcOp::Subfo : PpcOp::Subf;
+        else if (xo9 == 104) in.op = in.oe ? PpcOp::Nego  : PpcOp::Neg;
+        else                 in.op = in.oe ? PpcOp::Mullwo : PpcOp::Mullw;
+        return in;
+    default: break;
+    }
+    in.form = PpcForm::XForm;
+    in.rd = f2; in.ra = f1; in.rb = f3; // rA is the destination, rS the source
+    switch (xo) {
+    case 28:  in.op = PpcOp::And;   return in;
+    case 444: in.op = PpcOp::Or;    return in;
+    case 316: in.op = PpcOp::Xor;   return in;
+    case 124: in.op = PpcOp::Nor;   return in;
+    case 792: in.op = PpcOp::Sraw;  return in;
+    case 824: in.op = PpcOp::Srawi; in.sh = uint32_t(f3); return in;
+    case 986: in.op = PpcOp::Extsw; return in;
+    default: break;
     }
     in.op = PpcOp::Unknown;
     return in;
@@ -183,6 +206,7 @@ const char *ppc_op_name(PpcOp op) {
     case PpcOp::Xor: return "xor";
     case PpcOp::Nor: return "nor";
     case PpcOp::Ori: return "ori";
+    case PpcOp::Oris: return "oris";
     case PpcOp::Xori: return "xori";
     case PpcOp::Xoris: return "xoris";
     case PpcOp::Andi: return "andi.";

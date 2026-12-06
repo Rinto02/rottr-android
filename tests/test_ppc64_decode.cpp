@@ -44,8 +44,8 @@ static void run() {
     {
         PpcInsn in = ppc_decode(0x7cc53a78u);
         CHECK(in.op == PpcOp::Xor);
-        CHECK(in.rd == 6);
-        CHECK(in.ra == 5);
+        CHECK(in.rd == 5);  // destination rA (llvm-mc: xor 5, 6, 7)
+        CHECK(in.ra == 6);  // source rS
         CHECK(in.rb == 7);
     }
     // Unknown opcode decodes as Unknown, never crashes.
