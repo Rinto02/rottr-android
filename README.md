@@ -58,6 +58,10 @@ ctest --test-dir build/host --output-on-failure
 The Android arm64 APK is produced by GitHub Actions
 (`.github/workflows/build-android.yml`).
 
+### Termux
+
+Full step-by-step: [docs/TERMUX_GUIDE.md](docs/TERMUX_GUIDE.md).
+
 ### Termux note (local host build)
 
 On this device the `clang` symlink resolves its install prefix to `/bin`, which
