@@ -38,4 +38,9 @@ bool parse_xex_image(const std::vector<uint8_t> &bytes, XexImage &out,
 // Convenience: read + parse a file from disk.
 bool load_xex_image(const std::string &path, XexImage &out, std::string &error);
 
+// Map a parsed XexImage into a flat guest memory buffer at image_base.
+// Each section is copied at image_base+rva and zero-filled to virtual_size.
+// Returns the total guest size needed (max end address - image_base).
+uint64_t xex_map_guest(const XexImage &img, std::vector<uint8_t> &guest);
+
 } // namespace rottr

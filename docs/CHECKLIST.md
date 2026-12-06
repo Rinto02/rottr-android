@@ -12,7 +12,9 @@ MASTER_PLAN section 6). Do not check a box because the code compiles.
 - [x] TU3 present (`tu00000003_00000000`, data only, not an exe) - mount at M4/M5.
 
 ## M1 - Load
-- [ ] `parse_xex_image` maps the image at 0x82000000 (test_xex_image).
+- [x] `parse_xex_image` maps the image at 0x82000000 (test_xex_image).
+- [x] Parses the embedded PE32 section table (11 sections incl .text/.data/.idata).
+- [x] `xex_map_guest` lays sections into flat guest memory (zero-fill to vsize).
 - [ ] Loader binds imports for all 19 libraries to the Xbox OS layer.
 - [ ] Guest memory holds the zero-filled virtual_size for each section.
 

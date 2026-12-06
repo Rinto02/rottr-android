@@ -53,6 +53,43 @@ bool parse_xex_image(const std::vector<uint8_t> &b, XexImage &out,
 
     uint32_t pe = be32(&b[0x08]);
     if (pe < b.size()) {
+        // The decrypted XEX embeds a PE image at `pe`. Parse its section table
+        // (PE32, little-endian headers) and map each section at its vaddr.
+        const uint8_t *p = &b[pe];
+        auto rd16 = [&](size_t o) { return uint16_t(p[o] | (p[o + 1] << 8)); };
+        auto rd32 = [&](size_t o) {
+            return uint32_t(p[o]) | (uint32_t(p[o + 1]) << 8) |
+                   (uint32_t(p[o + 2]) << 16) | (uint32_t(p[o + 3]) << 24);
+        };
+        if (pe + 0x40 < b.size() && p[0] == 'M' && p[1] == 'Z') {
+            uint32_t e_lfanew = rd32(0x3C);
+            size_t coff = e_lfanew;
+            if (coff + 24 < b.size() - pe && p[coff] == 'P' && p[coff + 1] == 'E') {
+                uint16_t numsec = rd16(coff + 6);
+                uint16_t sizeopt = rd16(coff + 20);
+                size_t sec = coff + 24 + sizeopt;
+                for (uint16_t i = 0; i < numsec; ++i) {
+                    size_t o = sec + size_t(i) * 40;
+                    if (o + 40 > b.size() - pe) break;
+                    uint32_t vsize = rd32(o + 8);
+                    uint32_t vaddr = rd32(o + 12);
+                    uint32_t rsize = rd32(o + 16);
+                    uint32_t raddr = rd32(o + 20);
+                    XexSection s;
+                    s.rva = vaddr;
+                    s.size = rsize;
+                    s.virtual_size = vsize;
+                    size_t src = pe + raddr;
+                    if (src >= b.size()) { s.size = 0; s.data.clear(); out.sections.push_back(std::move(s)); continue; }
+                    size_t avail = b.size() - src;
+                    size_t take = rsize < avail ? rsize : avail;
+                    s.data.assign(b.begin() + src, b.begin() + src + take);
+                    out.sections.push_back(std::move(s));
+                }
+                return true;
+            }
+        }
+        // Fallback: one section spanning the body.
         XexSection s;
         s.rva = 0;
         s.size = uint32_t(b.size() - pe);
@@ -61,6 +98,22 @@ bool parse_xex_image(const std::vector<uint8_t> &b, XexImage &out,
         out.sections.push_back(std::move(s));
     }
     return true;
+}
+
+uint64_t xex_map_guest(const XexImage &img, std::vector<uint8_t> &guest) {
+    uint64_t end = 0;
+    for (const XexSection &s : img.sections) {
+        uint64_t se = uint64_t(s.rva) + (s.virtual_size ? s.virtual_size : s.size);
+        if (se > end) end = se;
+    }
+    guest.assign(size_t(end), 0);
+    for (const XexSection &s : img.sections) {
+        size_t off = size_t(s.rva);
+        size_t n = s.data.size();
+        if (off + n > guest.size()) n = (off < guest.size()) ? guest.size() - off : 0;
+        for (size_t i = 0; i < n; ++i) guest[off + i] = s.data[i];
+    }
+    return end;
 }
 
 bool load_xex_image(const std::string &path, XexImage &out, std::string &error) {
