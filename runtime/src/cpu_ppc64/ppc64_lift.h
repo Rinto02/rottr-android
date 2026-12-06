@@ -34,6 +34,7 @@ enum class IrOp {
     CmpImm,   // compare ra vs imm -> cr
     CmpReg,   // compare ra vs rb -> cr
     RotMask,  // rd = rotl32(ra, sh) & mask(mb,me)
+    RotInsert, // ra = (ra & ~mask) | (rotl32(rb,sh) & mask)
     Srawi,    // rd = ra >> imm (arithmetic, 32-bit)
     Extsw,    // rd = sign-extend low 32 of ra
     Branch,   // pc = pc + imm

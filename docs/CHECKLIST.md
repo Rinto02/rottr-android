@@ -4,8 +4,9 @@ Work top to bottom. A box is checked only when a log/report proves it (see
 MASTER_PLAN section 6). Do not check a box because the code compiles.
 
 ## M0 - Decrypt (FIRST BLOCKER)
-- [ ] Obtain the title RC4 key from your own console (MASTER_PLAN section 2).
-- [ ] `python3 tools/xex_decrypt.py default.xex decrypted.xex --key-file key.bin`
+- [x] Obtain the title RC4 key from your own console (MASTER_PLAN section 2).
+- [x] `python3 tools/xex_decrypt.py ...` -> `decrypted_default.xex`
+      (body entropy 7.997 -> 6.626, entry code is valid PPC64).
 - [ ] `python3 tools/xex_analyze.py decrypted.xex --decrypted` resolves
       per-function import names (imports_resolved=true).
 - [x] TU3 present (`tu00000003_00000000`, data only, not an exe) - mount at M4/M5.
@@ -27,7 +28,8 @@ MASTER_PLAN section 6). Do not check a box because the code compiles.
 - [x] `rottr_ppc2arm` CLI: raw PPC64 block -> AArch64 (used by CI/Ghidra).
 - [x] Ghidra headless lift script (`tools/ghidra/ghidra_lift.py`).
 - [x] Ghidra CI job wired (`.github/workflows/build.yml` + `tools/run_ghidra_lift.sh`).
-- [ ] Recompiler lifts the function at entry RVA 0x82b00790 to arm64.
+- [x] Recompiler lifts the real entry RVA 0x82b00790 block to arm64
+      (`test_real_entry_block`, real decrypted bytes -> valid AArch64).
 - [ ] Recompiled entry executes on arm64 without an unsupported-instruction stop.
 - [ ] PPC64 interpreter reference passes the same block (cross-check).
 

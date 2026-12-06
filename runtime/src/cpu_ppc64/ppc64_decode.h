@@ -32,7 +32,7 @@ enum class PpcOp {
     Lwz, Lwa, Lbz, Lbu, Lha, Lhau, Lhz,
     Stw, Stb, Sth, Stwu, Stbu, Sthu,
     // M-form / rotates / shifts
-    Rlwinm, Srawi, Sraw, Extsw,
+    Rlwinm, Rlwimi, Srawi, Sraw, Extsw,
     // branches
     B, Bc, Bclr, Bcctr,
     Unknown,

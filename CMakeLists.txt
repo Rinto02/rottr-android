@@ -51,6 +51,10 @@ if(ROTTR_BUILD_HOST_TESTS)
   add_executable(test_arm64_exec tests/test_arm64_exec.cpp)
   target_link_libraries(test_arm64_exec PRIVATE rottr_core)
   add_test(NAME arm64_exec COMMAND test_arm64_exec)
+
+  add_executable(test_real_entry_block tests/test_real_entry_block.cpp)
+  target_link_libraries(test_real_entry_block PRIVATE rottr_core)
+  add_test(NAME real_entry_block COMMAND test_real_entry_block)
 endif()
 
 # ---- standalone CLI (always built) ----------------------------------------

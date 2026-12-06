@@ -53,6 +53,9 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
     case PpcOp::Rlwinm:
         ir.op = IrOp::RotMask; ir.rd = in.rd; ir.ra = in.ra;
         ir.sh = in.sh; ir.mb = in.mb; ir.me = in.me; break;
+    case PpcOp::Rlwimi:
+        ir.op = IrOp::RotInsert; ir.rd = in.ra; ir.ra = in.ra;
+        ir.rb = in.rd; ir.sh = in.sh; ir.mb = in.mb; ir.me = in.me; break;
     case PpcOp::Srawi:
         ir.op = IrOp::Srawi; ir.rd = in.rd; ir.ra = in.ra; ir.sh = in.sh; break;
     case PpcOp::Extsw:
@@ -106,6 +109,7 @@ const char *ir_op_name(IrOp op) {
     case IrOp::CmpImm: return "cmp_imm";
     case IrOp::CmpReg: return "cmp_reg";
     case IrOp::RotMask: return "rotmask";
+    case IrOp::RotInsert: return "rotinsert";
     case IrOp::Srawi: return "srawi";
     case IrOp::Extsw: return "extsw";
     case IrOp::Branch: return "branch";

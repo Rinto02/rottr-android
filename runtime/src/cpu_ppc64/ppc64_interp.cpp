@@ -48,6 +48,19 @@ bool interp_step(InterpState &st, GuestMemory &mem, const IrInst &ir) {
         R(ir.rd) = rot & mask;
         break;
     }
+    case IrOp::RotInsert: {
+        uint32_t src = uint32_t(R(ir.rb));
+        uint32_t sh = ir.sh & 31;
+        uint32_t rot = (src << sh) | (src >> ((32 - sh) & 31));
+        uint32_t mask;
+        if (ir.mb <= ir.me)
+            mask = (0xFFFFFFFFu >> (31 - ir.me)) & (0xFFFFFFFFu << ir.mb);
+        else
+            mask = (0xFFFFFFFFu >> (31 - ir.me)) | (0xFFFFFFFFu << ir.mb);
+        uint32_t dst = uint32_t(R(ir.ra));
+        R(ir.rd) = (dst & ~mask) | (rot & mask);
+        break;
+    }
     case IrOp::Srawi: {
         int32_t v = int32_t(uint32_t(R(ir.ra)));
         R(ir.rd) = uint64_t(int64_t(v >> (ir.sh & 31)));

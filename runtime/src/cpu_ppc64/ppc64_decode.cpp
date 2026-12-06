@@ -75,6 +75,17 @@ PpcInsn ppc_decode_ext(PpcInsn &in, uint32_t op, int rd, int ra, int rb) {
         in.op = PpcOp::Rlwinm;
         return in;
     }
+    // M-form rlwimi: primary 20 (insert rotate+mask into rA).
+    if (op == 20) {
+        in.form = PpcForm::MForm;
+        in.rd = rd; in.ra = ra;
+        in.sh = (w >> 11) & 31;
+        in.mb = (w >> 6) & 31;
+        in.me = (w >> 1) & 31;
+        in.rc = int(w & 1);
+        in.op = PpcOp::Rlwimi;
+        return in;
+    }
     // Branches.
     if (op == 18) { // b
         in.form = PpcForm::BForm;
@@ -166,6 +177,7 @@ const char *ppc_op_name(PpcOp op) {
     case PpcOp::Sth: return "sth";
     case PpcOp::Sthu: return "sthu";
     case PpcOp::Rlwinm: return "rlwinm";
+    case PpcOp::Rlwimi: return "rlwimi";
     case PpcOp::Srawi: return "srawi";
     case PpcOp::Sraw: return "sraw";
     case PpcOp::Extsw: return "extsw";

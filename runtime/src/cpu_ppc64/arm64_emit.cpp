@@ -183,6 +183,8 @@ bool arm64_emit_ir(const IrInst &ir, std::vector<uint32_t> &out) {
         else
             return false; // general mask: deferred (interpreter covers it)
         return true;
+    case IrOp::RotInsert:
+        return false; // deferred: interpreter covers insert semantics
     case IrOp::Srawi:
         out.push_back(enc_asr(rd, ra, ir.sh & 31));
         return true;
