@@ -53,6 +53,10 @@ if(ROTTR_BUILD_HOST_TESTS)
   add_test(NAME arm64_exec COMMAND test_arm64_exec)
 endif()
 
+# ---- standalone CLI (always built) ----------------------------------------
+add_executable(rottr_ppc2arm runtime/src/cpu_ppc64/rottr_ppc2arm.cpp)
+target_link_libraries(rottr_ppc2arm PRIVATE rottr_core)
+
 # ---- Android arm64 runtime (built by CI / NDK toolchain) -------------------
 # librottr.so, PPC64 recompiler, DXVK d3d9, and the JNI/WSI layer are added
 # here as the corresponding sources land. They are Android-only and are not

@@ -59,6 +59,22 @@ uint32_t enc_ldr(int rt, int rn, uint32_t imm8scaled) {
 uint32_t enc_str(int rt, int rn, uint32_t imm8scaled) {
     return 0xF9000000u | (imm8scaled << 10) | (uint32_t(rn) << 5) | uint32_t(rt);
 }
+// LDRB Wt, [Xn, #imm]  (32-bit, zero-extend byte, imm8 unscaled)
+uint32_t enc_ldrb(int rt, int rn, uint32_t imm8) {
+    return 0x39400000u | (imm8 << 10) | (uint32_t(rn) << 5) | uint32_t(rt);
+}
+// LDRH Wt, [Xn, #imm]  (32-bit, zero-extend half, imm8 unscaled)
+uint32_t enc_ldrh(int rt, int rn, uint32_t imm8) {
+    return 0x79400000u | (imm8 << 10) | (uint32_t(rn) << 5) | uint32_t(rt);
+}
+// STRB Wt, [Xn, #imm]
+uint32_t enc_strb(int rt, int rn, uint32_t imm8) {
+    return 0x39000000u | (imm8 << 10) | (uint32_t(rn) << 5) | uint32_t(rt);
+}
+// STRH Wt, [Xn, #imm]
+uint32_t enc_strh(int rt, int rn, uint32_t imm8) {
+    return 0x79000000u | (imm8 << 10) | (uint32_t(rn) << 5) | uint32_t(rt);
+}
 // BR Xn  (return / indirect branch)
 uint32_t enc_br(int rn) { return 0xD61F0000u | (uint32_t(rn) << 5); }
 
@@ -112,11 +128,23 @@ bool arm64_emit_ir(const IrInst &ir, std::vector<uint32_t> &out) {
         out.push_back(enc_ldr(rd, ra, off & 0xFFF));
         return true;
     }
+    case IrOp::Load8:
+        out.push_back(enc_ldrb(rd, ra, uint32_t(ir.imm) & 0xFFF));
+        return true;
+    case IrOp::Load16:
+        out.push_back(enc_ldrh(rd, ra, (uint32_t(ir.imm) / 2) & 0xFFF));
+        return true;
     case IrOp::Store: {
         uint32_t off = uint32_t(uint64_t(ir.imm) / 8);
         out.push_back(enc_str(rd, ra, off & 0xFFF));
         return true;
     }
+    case IrOp::Store8:
+        out.push_back(enc_strb(rd, ra, uint32_t(ir.imm) & 0xFFF));
+        return true;
+    case IrOp::Store16:
+        out.push_back(enc_strh(rd, ra, (uint32_t(ir.imm) / 2) & 0xFFF));
+        return true;
     case IrOp::CmpImm:
         out.push_back(enc_cmp_imm(ra, uint16_t(ir.imm)));
         return true;

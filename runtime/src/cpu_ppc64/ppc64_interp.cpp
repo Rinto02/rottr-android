@@ -21,7 +21,11 @@ bool interp_step(InterpState &st, GuestMemory &mem, const IrInst &ir) {
     case IrOp::OrImm:  R(ir.rd) = R(ir.ra) | uint64_t(ir.imm); break;
     case IrOp::XorImm: R(ir.rd) = R(ir.ra) ^ uint64_t(ir.imm); break;
     case IrOp::Load: R(ir.rd) = mem.load(R(ir.ra) + uint64_t(ir.imm), 8); break;
+    case IrOp::Load8: R(ir.rd) = mem.load(R(ir.ra) + uint64_t(ir.imm), 1); break;
+    case IrOp::Load16: R(ir.rd) = mem.load(R(ir.ra) + uint64_t(ir.imm), 2); break;
     case IrOp::Store: mem.store(R(ir.ra) + uint64_t(ir.imm), 8, R(ir.rd)); break;
+    case IrOp::Store8: mem.store(R(ir.ra) + uint64_t(ir.imm), 1, R(ir.rd)); break;
+    case IrOp::Store16: mem.store(R(ir.ra) + uint64_t(ir.imm), 2, R(ir.rd)); break;
     case IrOp::CmpImm: {
         int64_t a = int64_t(R(ir.ra));
         st.cr = (a < ir.imm) ? 0x8 : (a > ir.imm ? 0x4 : 0x2);

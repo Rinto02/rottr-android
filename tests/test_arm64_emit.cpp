@@ -93,5 +93,25 @@ static void run() {
     o.clear();
     { IrInst ir; ir.op = IrOp::BranchCond;
       CHECK(!arm64_emit_ir(ir, o)); }
+
+    // Sized load/store (ground truth from llvm-mc aarch64):
+    // ldrb w7,[x5,#1] = 394004a7 ; ldrh w7,[x5,#2] = 794004a7
+    // strb w7,[x5,#1] = 390004a7 ; strh w7,[x5,#2] = 790004a7
+    o.clear();
+    { IrInst ir; ir.op = IrOp::Load8; ir.rd = 7; ir.ra = 5; ir.imm = 1;
+      CHECK(arm64_emit_ir(ir, o)); }
+    CHECK(o[0] == 0x394004a7u);
+    o.clear();
+    { IrInst ir; ir.op = IrOp::Load16; ir.rd = 7; ir.ra = 5; ir.imm = 2;
+      CHECK(arm64_emit_ir(ir, o)); }
+    CHECK(o[0] == 0x794004a7u);
+    o.clear();
+    { IrInst ir; ir.op = IrOp::Store8; ir.rd = 7; ir.ra = 5; ir.imm = 1;
+      CHECK(arm64_emit_ir(ir, o)); }
+    CHECK(o[0] == 0x390004a7u);
+    o.clear();
+    { IrInst ir; ir.op = IrOp::Store16; ir.rd = 7; ir.ra = 5; ir.imm = 2;
+      CHECK(arm64_emit_ir(ir, o)); }
+    CHECK(o[0] == 0x790004a7u);
 }
 TEST_MAIN("arm64_emit")

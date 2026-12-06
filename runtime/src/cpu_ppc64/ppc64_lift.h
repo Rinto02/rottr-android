@@ -25,8 +25,12 @@ enum class IrOp {
     Mul,      // rd = ra * rb
     And, Or, Xor, Nor,
     AndImm, OrImm, XorImm,
-    Load,     // rd = mem[ra + imm]  (lwz/lbz/lha/lhz)
-    Store,    // mem[ra + imm] = rd
+    Load,     // rd = mem[ra + imm]  (8-byte)
+    Load8,    // rd = zero-extended byte
+    Load16,   // rd = zero-extended half
+    Store,    // mem[ra + imm] = rd (8-byte)
+    Store8,   // mem[ra + imm] = low byte
+    Store16,  // mem[ra + imm] = low half
     CmpImm,   // compare ra vs imm -> cr
     Branch,   // pc = pc + imm
     BranchCond, // conditional branch (bo/bi/bd)

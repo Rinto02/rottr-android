@@ -34,12 +34,20 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
     case PpcOp::Ori:  ir.op = IrOp::OrImm;  ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::Xori: ir.op = IrOp::XorImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::Andi: ir.op = IrOp::AndImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
-    case PpcOp::Lwz: case PpcOp::Lbz: case PpcOp::Lha: case PpcOp::Lhz:
-    case PpcOp::Lwa: case PpcOp::Lhau:
+    case PpcOp::Lwz: case PpcOp::Lwa: case PpcOp::Lhau:
         ir.op = IrOp::Load; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
-    case PpcOp::Stw: case PpcOp::Stwu: case PpcOp::Stb: case PpcOp::Stbu:
-    case PpcOp::Sth: case PpcOp::Sthu:
+    case PpcOp::Lbz:
+        ir.op = IrOp::Load8; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Lbu:
+        ir.op = IrOp::Load8; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Lha: case PpcOp::Lhz:
+        ir.op = IrOp::Load16; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Stw: case PpcOp::Stwu:
         ir.op = IrOp::Store; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Stb: case PpcOp::Stbu:
+        ir.op = IrOp::Store8; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Sth: case PpcOp::Sthu:
+        ir.op = IrOp::Store16; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::Cmpi: case PpcOp::Cmpl:
         ir.op = IrOp::CmpImm; ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::B:
@@ -86,7 +94,11 @@ const char *ir_op_name(IrOp op) {
     case IrOp::OrImm: return "or_imm";
     case IrOp::XorImm: return "xor_imm";
     case IrOp::Load: return "load";
+    case IrOp::Load8: return "load8";
+    case IrOp::Load16: return "load16";
     case IrOp::Store: return "store";
+    case IrOp::Store8: return "store8";
+    case IrOp::Store16: return "store16";
     case IrOp::CmpImm: return "cmp_imm";
     case IrOp::Branch: return "branch";
     case IrOp::BranchCond: return "branch_cond";
