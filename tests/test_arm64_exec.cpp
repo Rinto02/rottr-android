@@ -36,15 +36,16 @@ static void run() {
     CHECK(regs.x[3] == 3);
     CHECK(regs.x[4] == 2);
 
-    // xor r6,r5,r7 ; blr  (r6 = r5 ^ r7; seed r5=0x0F, r7=0x33 -> r6=0x3C)
+    // 0x7cc53a78 is `xor r5,r6,r7` (llvm-mc: xor 5, 6, 7); blr.
+    // seed r6=0x0F, r7=0x33 -> r5 = 0x3C
     std::vector<uint32_t> ppc2 = {0x7cc53a78u, 0x4e800020u};
     std::vector<IrInst> ir2 = ppc_lift_block(ppc2.data(), ppc2.size());
     std::vector<uint32_t> code2;
     CHECK(arm64_emit_block(ir2, code2));
     Arm64Regs regs2;
-    regs2.x[5] = 0x0F;
+    regs2.x[6] = 0x0F;
     regs2.x[7] = 0x33;
     CHECK(arm64_execute(code2, regs2));
-    CHECK(regs2.x[6] == 0x3C);
+    CHECK(regs2.x[5] == 0x3C);
 }
 TEST_MAIN("arm64_exec")

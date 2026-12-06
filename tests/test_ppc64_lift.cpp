@@ -30,5 +30,15 @@ static void run() {
     PpcInsn lis = ppc_decode(0x3c600001u); // lis r3,1
     IrInst l = ppc_lift(lis, 0);
     CHECK(l.op == IrOp::MovImm && l.imm == 0x10000);
+
+    // A word we cannot lift ends the block: nothing after it is emitted, and
+    // no Unknown IR is produced for the emitter to choke on.
+    // 0x0cc40000 is `twi 6, 4, 0` (undecoded); the real entry has one.
+    std::vector<uint32_t> w3 = {0x38600001u, 0x0cc40000u, 0x38800002u};
+    std::vector<IrInst> ir3 = ppc_lift_block(w3.data(), w3.size());
+    CHECK(ir3.size() == 1);
+    CHECK(ir3[0].op == IrOp::MovImm);
+    for (const IrInst &i : ir3)
+        CHECK(i.op != IrOp::Unknown);
 }
 TEST_MAIN("ppc64_lift")
