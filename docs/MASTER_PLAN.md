@@ -6,10 +6,32 @@ in [CHECKLIST.md](CHECKLIST.md).
 
 ## 1. Goal
 
-Recompile `default.xex` (PowerPC64 big-endian, DirectX 9) into arm64 ahead of
-time and run it natively on an Android phone, with graphics through
-DXVK → Vulkan. "Boots" means: reaches the original entry point, then the
-engine/menu, then gameplay. Each boot attempt reveals the next real blocker.
+Recompile `default.xex` (PowerPC64 big-endian) into arm64 ahead of time and run
+it natively on an Android phone, with graphics through DXVK. "Boots" means:
+reaches the original entry point, then the engine/menu, then gameplay. Each
+boot attempt reveals the next real blocker.
+
+### Current status (no decrypted XEX yet)
+
+The full PPC64 static-recompilation spine is built and host-tested (8/8),
+independent of the game file:
+
+```
+PPC64 words -> ppc64_decode -> ppc64_lift (IR) -> arm64_emit -> AArch64
+                    |                              |
+                    +-> ppc64_interp (reference) <-+-> arm64_exec (runs on-device)
+```
+
+- `ppc64_decode`: integer subset, validated against `llvm-mc` ground truth.
+- `ppc64_lift`: PPC64 -> IR, basic blocks, rlwinm/extsw/srawi/sized mem.
+- `ppc64_interp`: reference interpreter over IR + guest memory.
+- `arm64_emit`: byte-exact AArch64, every encoding checked vs `llvm-mc`.
+- `arm64_exec`: runs emitted code in an mmap'd page on this aarch64 phone and
+  matches the interpreter.
+- `rottr_ppc2arm`: CLI (raw PPC64 block -> AArch64) for CI/Ghidra.
+- `tools/ghidra/ghidra_lift.py`: Ghidra headless function dump.
+
+M0 (decrypt) is the only blocker to real game code.
 
 Milestones (proof required):
 
