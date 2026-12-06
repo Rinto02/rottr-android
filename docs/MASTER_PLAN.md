@@ -11,10 +11,14 @@ it natively on an Android phone, with graphics through DXVK. "Boots" means:
 reaches the original entry point, then the engine/menu, then gameplay. Each
 boot attempt reveals the next real blocker.
 
-### Current status (no decrypted XEX yet)
+### Current status (M0 + M1 complete)
 
-The full PPC64 static-recompilation spine is built and host-tested (8/8),
-independent of the game file:
+M0 (decrypt) and M1 (load + import binding) are done: `decrypted_default.xex`
+exists (body entropy 7.997 -> 6.626), its import table deobfuscates to 2045
+functions (`tools/xex_analyze.py decrypted_default.xex --decrypted`), and the
+loader maps the image and binds imports with an UNIMPL log. The full
+PPC64 static-recompilation spine is built and host-tested (11/11), independent
+of further game code:
 
 ```
 PPC64 words -> ppc64_decode -> ppc64_lift (IR) -> arm64_emit -> AArch64

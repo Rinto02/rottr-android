@@ -7,8 +7,9 @@ MASTER_PLAN section 6). Do not check a box because the code compiles.
 - [x] Obtain the title RC4 key from your own console (MASTER_PLAN section 2).
 - [x] `python3 tools/xex_decrypt.py ...` -> `decrypted_default.xex`
       (body entropy 7.997 -> 6.626, entry code is valid PPC64).
-- [ ] `python3 tools/xex_analyze.py decrypted.xex --decrypted` resolves
+- [x] `python3 tools/xex_analyze.py decrypted.xex --decrypted` resolves
       per-function import names (imports_resolved=true).
+      (import table deobfuscated, key 0x1844 -> 2045 functions resolved)
 - [x] TU3 present (`tu00000003_00000000`, data only, not an exe) - mount at M4/M5.
 
 ## M1 - Load
@@ -16,8 +17,10 @@ MASTER_PLAN section 6). Do not check a box because the code compiles.
 - [x] Parses the embedded PE32 section table (11 sections incl .text/.data/.idata).
 - [x] `xex_map_guest` lays sections into flat guest memory (zero-fill to vsize).
 - [x] Xbox module registry binds all 19 libraries (XBOXKRNL..LINK) + UNIMPL log.
-- [ ] Loader binds imports for all 19 libraries to the Xbox OS layer.
-- [ ] Guest memory holds the zero-filled virtual_size for each section.
+- [x] Loader binds imports for all 19 libraries to the Xbox OS layer
+      (`bind_imports` deobfuscates the import table + UNIMPL log, test_xbox_imports).
+- [x] Guest memory holds the zero-filled virtual_size for each section
+      (test_xex_image zero-fill checks).
 
 ## M2 - Entry (PPC64 static recompiler)
 - [ ] Ghidra headless (CI) discovers functions in the decrypted XEX.
