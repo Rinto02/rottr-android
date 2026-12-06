@@ -36,8 +36,10 @@ MASTER_PLAN section 6). Do not check a box because the code compiles.
 - [x] Ghidra CI job wired (`.github/workflows/build.yml` + `tools/run_ghidra_lift.sh`).
 - [x] Recompiler lifts the real entry RVA 0x82b00790 block to arm64
       (`test_real_entry_block`, real decrypted bytes -> valid AArch64).
-- [ ] Recompiled entry executes on arm64 without an unsupported-instruction stop.
-- [ ] PPC64 interpreter reference passes the same block (cross-check).
+- [x] Recompiled entry executes on arm64 without an unsupported-instruction stop
+      (`test_real_entry_block`: real entry block -> arm64 runs via arm64_execute).
+- [x] PPC64 interpreter reference passes the same block (cross-check)
+      (`test_real_entry_block`: interpreter and arm64 agree on r3).
 
 ## M3 - Device (D3D9 -> DXVK -> Vulkan)
 - [x] D3D9 dispatch skeleton (`d3d9_dispatch`): Direct3DCreate9 -> DXVK d3d9, UNIMPL log.
