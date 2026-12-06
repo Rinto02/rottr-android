@@ -12,6 +12,8 @@ add_library(rottr_core STATIC
     runtime/src/xbox/xbox_abi.cpp
     runtime/src/cpu_ppc64/ppc64_decode.cpp
     runtime/src/cpu_ppc64/ppc64_lift.cpp
+    runtime/src/cpu_ppc64/ppc64_interp.cpp
+    runtime/src/cpu_ppc64/arm64_emit.cpp
 )
 target_include_directories(rottr_core PUBLIC runtime/src)
 
@@ -32,6 +34,18 @@ if(ROTTR_BUILD_HOST_TESTS)
   add_executable(test_ppc64_lift tests/test_ppc64_lift.cpp)
   target_link_libraries(test_ppc64_lift PRIVATE rottr_core)
   add_test(NAME ppc64_lift COMMAND test_ppc64_lift)
+
+  add_executable(test_ppc64_interp tests/test_ppc64_interp.cpp)
+  target_link_libraries(test_ppc64_interp PRIVATE rottr_core)
+  add_test(NAME ppc64_interp COMMAND test_ppc64_interp)
+
+  add_executable(test_arm64_emit tests/test_arm64_emit.cpp)
+  target_link_libraries(test_arm64_emit PRIVATE rottr_core)
+  add_test(NAME arm64_emit COMMAND test_arm64_emit)
+
+  add_executable(test_e2e_ppc64_to_arm64 tests/test_e2e_ppc64_to_arm64.cpp)
+  target_link_libraries(test_e2e_ppc64_to_arm64 PRIVATE rottr_core)
+  add_test(NAME e2e_ppc64_to_arm64 COMMAND test_e2e_ppc64_to_arm64)
 endif()
 
 # ---- Android arm64 runtime (built by CI / NDK toolchain) -------------------

@@ -19,6 +19,9 @@ MASTER_PLAN section 6). Do not check a box because the code compiles.
 - [ ] Ghidra headless (CI) discovers functions in the decrypted XEX.
 - [x] PPC64 decoder (`ppc64_decode`) validated against llvm-mc ground truth.
 - [x] PPC64 -> IR lifter (`ppc64_lift`) with basic-block support.
+- [x] PPC64 reference interpreter (`ppc64_interp`) over IR + guest memory.
+- [x] arm64 emitter (`arm64_emit`) byte-exact vs llvm-mc ground truth.
+- [x] End-to-end PPC64 -> IR -> (interpret + arm64) cross-check test.
 - [ ] Recompiler lifts the function at entry RVA 0x82b00790 to arm64.
 - [ ] Recompiled entry executes on arm64 without an unsupported-instruction stop.
 - [ ] PPC64 interpreter reference passes the same block (cross-check).
