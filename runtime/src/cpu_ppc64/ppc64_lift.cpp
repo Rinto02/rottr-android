@@ -33,8 +33,10 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
     case PpcOp::Nor: ir.op = IrOp::Nor; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
     case PpcOp::Ori:  ir.op = IrOp::OrImm;  ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::Xori: ir.op = IrOp::XorImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Xoris: ir.op = IrOp::XorImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm << 16; break;
     case PpcOp::Andi: ir.op = IrOp::AndImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
-    case PpcOp::Lwz: case PpcOp::Lwa: case PpcOp::Lhau:
+    case PpcOp::Andis: ir.op = IrOp::AndImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm << 16; break;
+    case PpcOp::Lwz: case PpcOp::Lwa: case PpcOp::Lhau: case PpcOp::Ld:
         ir.op = IrOp::Load; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::Lbz:
         ir.op = IrOp::Load8; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
@@ -42,7 +44,7 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
         ir.op = IrOp::Load8; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::Lha: case PpcOp::Lhz:
         ir.op = IrOp::Load16; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
-    case PpcOp::Stw: case PpcOp::Stwu:
+    case PpcOp::Stw: case PpcOp::Stwu: case PpcOp::Std: case PpcOp::Stdu:
         ir.op = IrOp::Store; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::Stb: case PpcOp::Stbu:
         ir.op = IrOp::Store8; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;

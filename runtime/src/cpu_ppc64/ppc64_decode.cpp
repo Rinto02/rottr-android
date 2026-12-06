@@ -36,7 +36,9 @@ PpcInsn ppc_decode(uint32_t w) {
     case 10: in.form = PpcForm::DForm; in.rd = rd; in.ra = ra; in.imm = d_imm(); in.op = PpcOp::Cmpl; return in;
     case 24: in.op = PpcOp::Ori;  goto dform;
     case 25: in.op = PpcOp::Xori; goto dform;
+    case 27: in.op = PpcOp::Xoris; goto dform;
     case 28: in.op = PpcOp::Andi; goto dform;
+    case 29: in.op = PpcOp::Andis; goto dform;
     case 32: in.op = PpcOp::Lwz;  goto dform;
     case 33: in.op = PpcOp::Lbz;  goto dform;
     case 34: in.op = PpcOp::Lha;  goto dform;
@@ -49,6 +51,9 @@ PpcInsn ppc_decode(uint32_t w) {
     case 41: in.op = PpcOp::Sthu; goto dform;
     case 42: in.op = PpcOp::Lwa;  goto dform;
     case 43: in.op = PpcOp::Lhau; goto dform;
+    case 44: in.op = PpcOp::Ld;   goto dform;
+    case 46: in.op = PpcOp::Std;  goto dform;
+    case 47: in.op = PpcOp::Stdu; goto dform;
     default: break;
     }
     goto xform;
@@ -162,7 +167,9 @@ const char *ppc_op_name(PpcOp op) {
     case PpcOp::Nor: return "nor";
     case PpcOp::Ori: return "ori";
     case PpcOp::Xori: return "xori";
+    case PpcOp::Xoris: return "xoris";
     case PpcOp::Andi: return "andi.";
+    case PpcOp::Andis: return "andis.";
     case PpcOp::Lwz: return "lwz";
     case PpcOp::Lwa: return "lwa";
     case PpcOp::Lbz: return "lbz";
@@ -170,12 +177,15 @@ const char *ppc_op_name(PpcOp op) {
     case PpcOp::Lha: return "lha";
     case PpcOp::Lhau: return "lhau";
     case PpcOp::Lhz: return "lhz";
+    case PpcOp::Ld: return "ld";
     case PpcOp::Stw: return "stw";
     case PpcOp::Stwu: return "stwu";
     case PpcOp::Stb: return "stb";
     case PpcOp::Stbu: return "stbu";
     case PpcOp::Sth: return "sth";
     case PpcOp::Sthu: return "sthu";
+    case PpcOp::Std: return "std";
+    case PpcOp::Stdu: return "stdu";
     case PpcOp::Rlwinm: return "rlwinm";
     case PpcOp::Rlwimi: return "rlwimi";
     case PpcOp::Srawi: return "srawi";

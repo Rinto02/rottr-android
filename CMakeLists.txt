@@ -61,6 +61,9 @@ endif()
 add_executable(rottr_ppc2arm runtime/src/cpu_ppc64/rottr_ppc2arm.cpp)
 target_link_libraries(rottr_ppc2arm PRIVATE rottr_core)
 
+add_executable(rottr_coverage runtime/src/cpu_ppc64/coverage.cpp)
+target_link_libraries(rottr_coverage PRIVATE rottr_core)
+
 # ---- Android arm64 runtime (built by CI / NDK toolchain) -------------------
 # librottr.so, PPC64 recompiler, DXVK d3d9, and the JNI/WSI layer are added
 # here as the corresponding sources land. They are Android-only and are not
