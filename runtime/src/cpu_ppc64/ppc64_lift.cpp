@@ -50,15 +50,19 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
         ir.op = IrOp::Store16; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::Cmpi: case PpcOp::Cmpl:
         ir.op = IrOp::CmpImm; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Rlwinm:
+        ir.op = IrOp::RotMask; ir.rd = in.rd; ir.ra = in.ra;
+        ir.sh = in.sh; ir.mb = in.mb; ir.me = in.me; break;
+    case PpcOp::Srawi:
+        ir.op = IrOp::Srawi; ir.rd = in.rd; ir.ra = in.ra; ir.sh = in.sh; break;
+    case PpcOp::Extsw:
+        ir.op = IrOp::Extsw; ir.rd = in.ra; ir.ra = in.rd; break; // extsw rD,rA
     case PpcOp::B:
         ir.op = IrOp::Branch; ir.imm = in.imm; break;
     case PpcOp::Bc:
         ir.op = IrOp::BranchCond; ir.imm = in.bd; ir.bo = in.bo; ir.bi = in.bi; break;
     case PpcOp::Bclr: case PpcOp::Bcctr:
         ir.op = IrOp::BranchLink; break;
-    case PpcOp::Rlwinm:
-        // rlwinm is a rotate+mask; model as a register move placeholder.
-        ir.op = IrOp::MovReg; ir.rd = in.rd; ir.ra = in.ra; break;
     default:
         ir.op = IrOp::Unknown; break;
     }
@@ -100,6 +104,10 @@ const char *ir_op_name(IrOp op) {
     case IrOp::Store8: return "store8";
     case IrOp::Store16: return "store16";
     case IrOp::CmpImm: return "cmp_imm";
+    case IrOp::CmpReg: return "cmp_reg";
+    case IrOp::RotMask: return "rotmask";
+    case IrOp::Srawi: return "srawi";
+    case IrOp::Extsw: return "extsw";
     case IrOp::Branch: return "branch";
     case IrOp::BranchCond: return "branch_cond";
     case IrOp::BranchLink: return "branch_link";

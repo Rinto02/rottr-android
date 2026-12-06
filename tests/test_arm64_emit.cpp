@@ -113,5 +113,23 @@ static void run() {
     { IrInst ir; ir.op = IrOp::Store16; ir.rd = 7; ir.ra = 5; ir.imm = 2;
       CHECK(arm64_emit_ir(ir, o)); }
     CHECK(o[0] == 0x790004a7u);
+
+    // ror/asr/sxtw/cmp-reg/and (ground truth from llvm-mc aarch64)
+    o.clear();
+    { IrInst ir; ir.op = IrOp::Srawi; ir.rd = 3; ir.ra = 4; ir.sh = 3;
+      CHECK(arm64_emit_ir(ir, o)); }
+    CHECK(o[0] == 0x9343fc83u);
+    o.clear();
+    { IrInst ir; ir.op = IrOp::Extsw; ir.rd = 3; ir.ra = 4;
+      CHECK(arm64_emit_ir(ir, o)); }
+    CHECK(o[0] == 0x93407c83u);
+    o.clear();
+    { IrInst ir; ir.op = IrOp::CmpReg; ir.ra = 5; ir.rb = 6;
+      CHECK(arm64_emit_ir(ir, o)); }
+    CHECK(o[0] == 0xeb0600bfu);
+    o.clear();
+    { IrInst ir; ir.op = IrOp::RotMask; ir.rd = 3; ir.ra = 4; ir.sh = 4; ir.mb = 0; ir.me = 31;
+      CHECK(arm64_emit_ir(ir, o)); }
+    CHECK(o.size() == 2 && o[0] == 0x93c41083u && o[1] == 0x92407c63u);
 }
 TEST_MAIN("arm64_emit")

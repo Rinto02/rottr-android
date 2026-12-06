@@ -41,5 +41,26 @@ static void run() {
     IrInst subf; subf.op = IrOp::SubFrom; subf.rd = 3; subf.ra = 1; subf.rb = 2;
     CHECK(interp_step(st3, mem3, subf));
     CHECK(st3.r[3] == uint64_t(3 - 10)); // wraps as unsigned
+
+    // rlwinm r3,r4,4,0,31 (rotlwi r3,r4,4) : r4=0x80000000 -> rotl 4 = 0x00000008
+    InterpState st4; GuestMemory mem4; mem4.resize(16);
+    st4.r[4] = 0x80000000u;
+    IrInst rot; rot.op = IrOp::RotMask; rot.rd = 3; rot.ra = 4; rot.sh = 4; rot.mb = 0; rot.me = 31;
+    CHECK(interp_step(st4, mem4, rot));
+    CHECK(st4.r[3] == 0x00000008u);
+
+    // extsw r3, r4 : r4=0x80000080 (bit31 set) -> r3 = 0xFFFFFFFF80000080
+    InterpState st5; GuestMemory mem5; mem5.resize(16);
+    st5.r[4] = 0x80000080u;
+    IrInst ex; ex.op = IrOp::Extsw; ex.rd = 3; ex.ra = 4;
+    CHECK(interp_step(st5, mem5, ex));
+    CHECK(st5.r[3] == 0xFFFFFFFF80000080ull);
+
+    // srawi r3, r4, 3 : r4 = 0xFFFFFFF0 (-16) >> 3 = -2
+    InterpState st6; GuestMemory mem6; mem6.resize(16);
+    st6.r[4] = 0xFFFFFFF0u;
+    IrInst sr; sr.op = IrOp::Srawi; sr.rd = 3; sr.ra = 4; sr.sh = 3;
+    CHECK(interp_step(st6, mem6, sr));
+    CHECK(st6.r[3] == 0xFFFFFFFFFFFFFFFEull);
 }
 TEST_MAIN("ppc64_interp")

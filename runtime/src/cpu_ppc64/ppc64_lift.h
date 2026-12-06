@@ -32,6 +32,10 @@ enum class IrOp {
     Store8,   // mem[ra + imm] = low byte
     Store16,  // mem[ra + imm] = low half
     CmpImm,   // compare ra vs imm -> cr
+    CmpReg,   // compare ra vs rb -> cr
+    RotMask,  // rd = rotl32(ra, sh) & mask(mb,me)
+    Srawi,    // rd = ra >> imm (arithmetic, 32-bit)
+    Extsw,    // rd = sign-extend low 32 of ra
     Branch,   // pc = pc + imm
     BranchCond, // conditional branch (bo/bi/bd)
     BranchLink, // bclr/bcctr (return)
@@ -43,6 +47,7 @@ struct IrInst {
     int rd = 0, ra = 0, rb = 0;
     int64_t imm = 0;
     int bo = 0, bi = 0; // branch condition fields
+    uint32_t sh = 0, mb = 0, me = 0; // rotate-mask fields
     uint32_t pc = 0;    // guest PC of the originating PPC instruction
 };
 

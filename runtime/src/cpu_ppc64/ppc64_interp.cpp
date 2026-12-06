@@ -31,6 +31,33 @@ bool interp_step(InterpState &st, GuestMemory &mem, const IrInst &ir) {
         st.cr = (a < ir.imm) ? 0x8 : (a > ir.imm ? 0x4 : 0x2);
         break;
     }
+    case IrOp::CmpReg: {
+        int64_t a = int64_t(R(ir.ra)), b = int64_t(R(ir.rb));
+        st.cr = (a < b) ? 0x8 : (a > b ? 0x4 : 0x2);
+        break;
+    }
+    case IrOp::RotMask: {
+        uint32_t v = uint32_t(R(ir.ra));
+        uint32_t sh = ir.sh & 31;
+        uint32_t rot = (v << sh) | (v >> ((32 - sh) & 31));
+        uint32_t mask;
+        if (ir.mb <= ir.me)
+            mask = (0xFFFFFFFFu >> (31 - ir.me)) & (0xFFFFFFFFu << ir.mb);
+        else
+            mask = (0xFFFFFFFFu >> (31 - ir.me)) | (0xFFFFFFFFu << ir.mb);
+        R(ir.rd) = rot & mask;
+        break;
+    }
+    case IrOp::Srawi: {
+        int32_t v = int32_t(uint32_t(R(ir.ra)));
+        R(ir.rd) = uint64_t(int64_t(v >> (ir.sh & 31)));
+        break;
+    }
+    case IrOp::Extsw: {
+        int32_t v = int32_t(uint32_t(R(ir.ra)));
+        R(ir.rd) = uint64_t(int64_t(v));
+        break;
+    }
     case IrOp::Branch: st.pc = st.pc + uint64_t(ir.imm); return true;
     case IrOp::BranchCond: /* not modelled: treat as not taken */ break;
     case IrOp::BranchLink: st.halted = true; return true;

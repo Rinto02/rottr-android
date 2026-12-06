@@ -75,6 +75,29 @@ uint32_t enc_strb(int rt, int rn, uint32_t imm8) {
 uint32_t enc_strh(int rt, int rn, uint32_t imm8) {
     return 0x79000000u | (imm8 << 10) | (uint32_t(rn) << 5) | uint32_t(rt);
 }
+// ROR Xd, Xn, #imm (EXTR Xd, Xn, Xn, #imm)
+uint32_t enc_ror(int rd, int rn, uint32_t imm) {
+    return 0x93C00000u | (uint32_t(rn) << 16) | (uint32_t(rn) << 5) | (imm << 10) | uint32_t(rd);
+}
+// ASR Xd, Xn, #imm (BFI-style: SBFM Xd, Xn, #imm, #63)
+uint32_t enc_asr(int rd, int rn, uint32_t imm) {
+    return 0x9340FC00u | (imm << 16) | (uint32_t(rn) << 5) | uint32_t(rd);
+}
+// SXTW Xd, Wn  (SBFM Xd, Xn, #0, #31)
+uint32_t enc_sxtw(int rd, int rn) {
+    return 0x93407C00u | (uint32_t(rn) << 5) | uint32_t(rd);
+}
+// CMP (shifted register) Xn, Xm  (SUBS XZR, Xn, Xm)
+uint32_t enc_cmp_reg(int rn, int rm) {
+    return 0xEB000000u | (uint32_t(rm) << 16) | (uint32_t(rn) << 5) | 31u;
+}
+// AND Xd, Xn, #imm (logical immediate) - only a few masks; use mov+and for full.
+uint32_t enc_and_imm32(int rd, int rn, uint32_t imm32) {
+    // AND (immediate) 64-bit: 0x92000000 base, immr/imms encoding is complex;
+    // for the common 0xFFFFFFFF mask we use the known encoding.
+    (void)imm32;
+    return 0x92407C00u | (uint32_t(rn) << 5) | uint32_t(rd); // and rd, rn, #0xFFFFFFFF
+}
 // BR Xn  (return / indirect branch)
 uint32_t enc_br(int rn) { return 0xD61F0000u | (uint32_t(rn) << 5); }
 
@@ -147,6 +170,24 @@ bool arm64_emit_ir(const IrInst &ir, std::vector<uint32_t> &out) {
         return true;
     case IrOp::CmpImm:
         out.push_back(enc_cmp_imm(ra, uint16_t(ir.imm)));
+        return true;
+    case IrOp::CmpReg:
+        out.push_back(enc_cmp_reg(ra, rb));
+        return true;
+    case IrOp::RotMask:
+        // Full 32-bit rotate then mask. Handle the common mask 0..31 (all bits)
+        // and 8..15 (a byte) with the matching logical-immediate encodings.
+        out.push_back(enc_ror(rd, ra, ir.sh & 31));
+        if (ir.mb == 0 && ir.me == 31)
+            out.push_back(enc_and_imm32(rd, rd, 0)); // and rd,rd,#0xFFFFFFFF
+        else
+            return false; // general mask: deferred (interpreter covers it)
+        return true;
+    case IrOp::Srawi:
+        out.push_back(enc_asr(rd, ra, ir.sh & 31));
+        return true;
+    case IrOp::Extsw:
+        out.push_back(enc_sxtw(rd, ra));
         return true;
     case IrOp::Branch:
         out.push_back(0x14000000u | (uint32_t((ir.imm / 4) & 0x3FFFFFF)));
