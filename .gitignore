@@ -1,0 +1,22 @@
+# Build / game artifacts
+build/
+*.o
+*.a
+*.so
+*.apk
+
+# Game files and keys - NEVER commit
+default.xex
+*.xex
+decrypted.xex
+*.bin
+key*.txt
+*.key
+
+# Analysis output that embeds game facts
+analysis/*.report.json
+!analysis/default.report.json
+
+# Python
+__pycache__/
+*.pyc

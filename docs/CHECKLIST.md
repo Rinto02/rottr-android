@@ -1,0 +1,40 @@
+# rottr-android Checklist
+
+Work top to bottom. A box is checked only when a log/report proves it (see
+MASTER_PLAN section 6). Do not check a box because the code compiles.
+
+## M0 - Decrypt (FIRST BLOCKER)
+- [ ] Obtain the title RC4 key from your own console (MASTER_PLAN section 2).
+- [ ] `python3 tools/xex_decrypt.py default.xex decrypted.xex --key-file key.bin`
+- [ ] `python3 tools/xex_analyze.py decrypted.xex --decrypted` resolves
+      per-function import names (imports_resolved=true).
+
+## M1 - Load
+- [ ] `parse_xex_image` maps the image at 0x82000000 (test_xex_image).
+- [ ] Loader binds imports for all 19 libraries to the Xbox OS layer.
+- [ ] Guest memory holds the zero-filled virtual_size for each section.
+
+## M2 - Entry (PPC64 static recompiler)
+- [ ] Ghidra headless (CI) discovers functions in the decrypted XEX.
+- [ ] Recompiler lifts the function at entry RVA 0x82b00790 to arm64.
+- [ ] Recompiled entry executes on arm64 without an unsupported-instruction stop.
+- [ ] PPC64 interpreter reference passes the same block (cross-check).
+
+## M3 - Device (D3D9 -> DXVK -> Vulkan)
+- [ ] `D3D9LTCG` Direct3DCreate9 / CreateDevice succeeds through DXVK d3d9.
+- [ ] Phone log shows the DXVK d3d9 device created (hr=0).
+
+## M4 - Frame
+- [ ] The game itself presents a frame (BOOT_OK from the game's Present).
+- [ ] Bink/XMP movie frames reach the swap chain.
+
+## M5 - Menu
+- [ ] Main menu visible and responds to touch/gamepad.
+- [ ] XInput / XAM input delivered from the Android input bridge.
+
+## Code that lands along the way
+- [ ] runtime/src/cpu_ppc64: PPC64 decoder + static lifter + arm64 emitter.
+- [ ] runtime/src/xbox: XBOXKRNL, XAM, XAudio2, XInput, XNET stubs (real failures).
+- [ ] runtime/src/graphics: D3D9 dispatch to DXVK.
+- [ ] runtime/src/android: JNI bridge + WSI + boot report.
+- [ ] .github/workflows: Ghidra analysis + arm64 compile with caching.

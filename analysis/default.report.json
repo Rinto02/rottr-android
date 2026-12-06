@@ -1,0 +1,96 @@
+{
+  "magic": "XEX2",
+  "module_flags": 1,
+  "pe_data_offset": 16384,
+  "security_info_offset": 152,
+  "optional_header_count": 16,
+  "options": {
+    "resource_info": "0x22a4",
+    "base_file_format": "0x22b8",
+    "entry_point": "0x82b00790",
+    "image_base_address": "0x82000000",
+    "original_pe_name": "0x3718",
+    "original_base_address": "0x22e0",
+    "0x183ff": "0x22e8",
+    "import_libraries": "0x2300",
+    "export_certificates": "0x2444",
+    "original_base_address_2": "0x40000",
+    "checksum_timestamp": "0x600",
+    "base_file_name": "0x2454",
+    "non_tls_imports": "0x80000",
+    "execution_info": "0x246c",
+    "title_name": "0x24ac",
+    "0x405ff": "0x24bc"
+  },
+  "entry_point": "0x82b00790",
+  "image_base": "0x82000000",
+  "original_pe_name": "",
+  "base_file_name": "\ne{%",
+  "security_size": "0x220c",
+  "image_size": "0x15b0000",
+  "imported_libraries": [
+    {
+      "name": "XBOXKRNL"
+    },
+    {
+      "name": "xam.xex"
+    },
+    {
+      "name": "D3D9LTCG"
+    },
+    {
+      "name": "XAPILIB"
+    },
+    {
+      "name": "XNET"
+    },
+    {
+      "name": "XONLINE"
+    },
+    {
+      "name": "XAUTH"
+    },
+    {
+      "name": "XSOCPST"
+    },
+    {
+      "name": "XPARTY"
+    },
+    {
+      "name": "XGRAPHC"
+    },
+    {
+      "name": "XAUDIO2"
+    },
+    {
+      "name": "XAPO"
+    },
+    {
+      "name": "XMCORE"
+    },
+    {
+      "name": "XMP"
+    },
+    {
+      "name": "XMIC"
+    },
+    {
+      "name": "XHV2"
+    },
+    {
+      "name": "LIBCPMT"
+    },
+    {
+      "name": "DXHTTP"
+    },
+    {
+      "name": "LINK"
+    }
+  ],
+  "import_library_count": 19,
+  "imports_resolved": false,
+  "imports_note": "Retail (encrypted) XEX: per-function import names are inside the encrypted body. Libraries recovered from the plaintext header. Run tools/xex_decrypt.py with the title key, then re-analyze the decrypted XEX to resolve function names.",
+  "body_entropy": 7.997,
+  "body_encrypted_or_compressed": true,
+  "file_size": 16531456
+}

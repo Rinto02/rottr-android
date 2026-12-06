@@ -1,0 +1,83 @@
+# rottr-android Master Plan
+
+Static Xbox 360 recompilation of *Rise of the Tomb Raider* to Android arm64.
+This is the single source of truth for the project. The coding checklist lives
+in [CHECKLIST.md](CHECKLIST.md).
+
+## 1. Goal
+
+Recompile `default.xex` (PowerPC64 big-endian, DirectX 9) into arm64 ahead of
+time and run it natively on an Android phone, with graphics through
+DXVK → Vulkan. "Boots" means: reaches the original entry point, then the
+engine/menu, then gameplay. Each boot attempt reveals the next real blocker.
+
+Milestones (proof required):
+
+| Level | Proof |
+|---|---|
+| M0 Decrypt | a decrypted XEX whose body entropy < 7.5 and whose imports resolve |
+| M1 Load  | PPC64 loader maps the image at 0x82000000, imports bound |
+| M2 Entry | recompiled entry point `0x82b00790` executes on arm64 |
+| M3 Device| D3D9 device creation succeeds through DXVK |
+| M4 Frame | the game presents its own frame (not a diagnostic clear) |
+| M5 Menu  | the main menu is visible and responds to input |
+
+## 2. The retail-encryption blocker (do this first)
+
+The bundled `default.xex` is a **retail** XEX: its body is AES/RC4 encrypted
+(entropy 7.997). Static recompilation needs a **decrypted** XEX. Decryption
+requires the title's 1024-bit RC4 key, which is **not** in the file — it is
+derived from the console's per-title key stored in the CPU kernel. Options, in
+order:
+
+1. Dump the key from your own console (XeLL / J-Runner / a homebrew key dumper)
+   and pass it to `tools/xex_decrypt.py`.
+2. Use a **dev/QA** (unsealed) XEX if you have one — those are not encrypted
+   and `xex_decrypt.py` just repacks them.
+
+Without a key, M0 cannot be reached and no later milestone is meaningful. The
+tool and the loader are built and tested against synthetic decrypted fixtures
+so that all host tests pass without the real key.
+
+## 3. Reuse, don't rebuild
+
+Reuse from successful projects rather than writing everything from scratch:
+
+- **XenonRecomp / Rosetta** concepts for the PPC64 → arm64 static lifting
+  strategy (block-at-a-time, in-memory recompiler, no external toolchain at
+  runtime).
+- **Ghidra** (headless, in CI) for function discovery and the PPC64 lifting
+  reference on the *decrypted* XEX.
+- **recomp-kit** style static x86 lifting is *not* the target here (that path is
+  x86); we keep its *Windows-compat* layering idea but implement the **Xbox 360**
+  kernel surface instead.
+- **DXVK** for D3D9 → Vulkan (the game is `D3D9LTCG`, so DXVK's d3d9 is used,
+  not d3d11).
+- The proven **Android JNI + WSI + boot-report** scaffold and CI from the prior
+  `ROTTR` project.
+
+## 4. Graphics backend choice
+
+The game imports `D3D9LTCG` → **DirectX 9**. Backend: **DXVK `d3d9`** →
+Vulkan. (LTCG shaders are still DXBC; DXVK handles them. No D3D11 path.)
+
+## 5. CI (GitHub Actions)
+
+Heavy analysis, Ghidra headless lifting, and the arm64 compile run in CI, not
+on the phone. Cache the Ghidra project, the decrypted XEX, lifted IR, and
+compiled objects between runs keyed by the XEX hash. One build at a time.
+
+## 6. Working loop
+
+1. Take the first unfinished item in [CHECKLIST.md](CHECKLIST.md).
+2. Reproduce it; add/extend a host test with synthetic fixtures.
+3. Fix the cause. Run the host checks (README).
+4. One blocker per commit, `[skip ci]` unless an APK/analysis run is needed.
+5. Report: written / host-tested / CI-built / phone-tested separately.
+
+## 7. Rules
+
+- Never commit game files, keys, or tokens. CI never receives the real XEX key.
+- No fake success: unimplemented 360 APIs return a documented failure and log
+  `UNIMPL module!function`.
+- A step is not "done" until a log/report proves it.
