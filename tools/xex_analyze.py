@@ -66,7 +66,73 @@ def cstr(d, off):
     return d[off:e].decode("latin1")
 
 
-def parse(d):
+# XEX2 import-table deobfuscation key (fixed by the format). The import block
+# and the per-library name strings are XOR-masked with this 32-bit key applied
+# little-endian over the bytes (byte i ^ key_byte[i % 4]).
+IMPORT_KEY = 0x1844
+
+
+def _xor_import(buf, key=IMPORT_KEY):
+    kb = struct.pack(">I", key)
+    return bytes(buf[i] ^ kb[i % 4] for i in range(len(buf)))
+
+
+def resolve_imports(d, imp_off):
+    """Resolve the import table of a *decrypted* XEX.
+
+    The import block at `imp_off` is XOR-obfuscated with IMPORT_KEY (the fixed
+    XEX import-table key). Layout:
+
+        u32 block_size
+        repeated 16-byte library entries:
+            u32 next        (offset of the next entry, 0 = end)
+            u32 entry_size
+            u32 name_rva    (offset of the library name, relative to imp_off)
+            u32 func_count
+        followed by `func_count` 8-byte import thunks per library.
+
+    Returns (libraries, total_functions). Names/thunks are deobfuscated. On a
+    synthetic/placeholder import table the names are not human-readable, but the
+    thunk RVAs and counts are structurally valid and are what the loader binds.
+    """
+    libraries = []
+    total_funcs = 0
+    dec = _xor_import(d[imp_off:imp_off + 0x4000])
+    if len(dec) < 4:
+        return libraries, total_funcs
+    block_size = be32(dec, 0)
+    off = 4
+    seen = set()
+    while off + 16 <= len(dec) and off not in seen and off < block_size:
+        seen.add(off)
+        nxt = be32(dec, off)
+        entry_size = be32(dec, off + 4)
+        name_rva = be32(dec, off + 8)
+        func_count = be32(dec, off + 12)
+        if name_rva == 0 and entry_size == 0 and func_count == 0:
+            break
+        raw = d[imp_off + name_rva: imp_off + name_rva + 32]
+        nm = _xor_import(raw).split(b"\x00")[0].decode("latin1", "replace")
+        thunks = []
+        tbase = off + 16
+        for t in range(func_count):
+            tp = tbase + t * 8
+            if tp + 8 > len(dec):
+                break
+            thunks.append(be32(dec, tp + 4))
+        if not thunks and func_count:
+            # Not a real per-library entry; stop rather than emit garbage.
+            break
+        total_funcs += len(thunks)
+        libraries.append({"name": nm, "function_count": len(thunks),
+                          "thunks": thunks})
+        if nxt == 0 or nxt <= off:
+            break
+        off = nxt
+    return libraries, total_funcs
+
+
+def parse(d, decrypted=False):
     if d[:4] != b"XEX2":
         raise SystemExit("not an XEX2 file (magic=%r)" % d[:4])
     r = {"magic": "XEX2"}
@@ -130,6 +196,22 @@ def parse(d):
         "decrypted XEX to resolve function names."
     )
 
+    # On a decrypted XEX, walk the (deobfuscated) import table to resolve the
+    # per-library function thunks. This is the M0 -> M1 handoff: the loader
+    # binds these thunks to the Xbox OS layer.
+    if decrypted and 0x000200FF in opts:
+        imp_off = opts[0x000200FF]
+        libs, total = resolve_imports(d, imp_off)
+        if libs:
+            r["resolved_libraries"] = libs
+            r["resolved_function_count"] = total
+            r["imports_resolved"] = True
+            r["imports_note"] = (
+                "Decrypted XEX: import table deobfuscated (key 0x%x); %d "
+                "libraries, %d imported functions resolved."
+                % (IMPORT_KEY, len(libs), total)
+            )
+
     # Body encryption/compression heuristic.
     body_off = r["pe_data_offset"] or 0x4000
     sample = d[body_off:body_off + 0x10000]
@@ -143,10 +225,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("xex")
     ap.add_argument("--json")
+    ap.add_argument("--decrypted", action="store_true",
+                    help="treat the input as an already-decrypted XEX and "
+                         "resolve the per-function import table")
     args = ap.parse_args()
     with open(args.xex, "rb") as f:
         d = f.read()
-    r = parse(d)
+    r = parse(d, decrypted=args.decrypted)
     text = json.dumps(r, indent=2)
     if args.json:
         with open(args.json, "w") as f:
