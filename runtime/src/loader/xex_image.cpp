@@ -41,7 +41,9 @@ bool parse_xex_image(const std::vector<uint8_t> &b, XexImage &out,
     }
 
     out.image_base = image_base;
-    out.entry_rva = entry;
+    // XEX2 stores the entry point as an absolute virtual address. Older dumps
+    // carry an RVA there instead, so accept both: normalise to an RVA.
+    out.entry_rva = (entry >= image_base) ? (entry - image_base) : entry;
 
     // The security header gives the image size; without a load table we expose
     // a single section spanning the file body so the loader can map it.

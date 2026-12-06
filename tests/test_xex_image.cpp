@@ -41,8 +41,9 @@ static void run() {
     auto buf = make_xex(0x82b00790u, 0x82000000u, 0x15b0000u);
     CHECK(parse_xex_image(buf, img, err));
     CHECK(img.image_base == 0x82000000u);
-    CHECK(img.entry_rva == 0x82b00790u);
-    CHECK(img.entry_va() == uint64_t(img.image_base) + img.entry_rva);
+    // The header field is an absolute VA; the loader normalises it to an RVA.
+    CHECK(img.entry_rva == 0x00b00790u);
+    CHECK(img.entry_va() == 0x82b00790ull);
     CHECK(!img.sections.empty());
     CHECK(img.sections[0].data[0] == 0xAB);
 
