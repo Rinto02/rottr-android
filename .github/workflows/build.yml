@@ -31,20 +31,63 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     needs: host-tests
+    env:
+      GHIDRA_VERSION: "11.1.2"
+      GHIDRA_RELEASE: "20240709"
     steps:
       - uses: actions/checkout@v4
-      # Ghidra headless analysis, decryption, PPC64 lifting, and the arm64
-      # compile run here. The decrypted XEX and key are supplied as secrets /
-      # artifacts at dispatch time and are never committed. Caches are keyed by
-      # the XEX hash so unchanged inputs reuse lifted IR and objects.
-      - name: Cache lifted IR and objects
+      - name: Build host tools (rottr_ppc2arm)
+        run: |
+          cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/host --parallel 2 --target rottr_ppc2arm
+      - name: Cache Ghidra
+        id: cache-ghidra
+        uses: actions/cache@v4
+        with:
+          path: ~/ghidra
+          key: ghidra-${{ env.GHIDRA_VERSION }}-${{ env.GHIDRA_RELEASE }}
+      - name: Download Ghidra
+        if: steps.cache-ghidra.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o /tmp/ghidra.zip \
+            "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VERSION}_build_${GHIDRA_RELEASE}/ghidra_${GHIDRA_VERSION}_PUBLIC_${GHIDRA_RELEASE}.zip"
+          mkdir -p ~/ghidra
+          unzip -q /tmp/ghidra.zip -d ~/ghidra
+      - name: Locate Ghidra
+        run: |
+          GHIDRA_DIR=$(find ~/ghidra -maxdepth 1 -type d -name 'ghidra_*' | head -1)
+          echo "GHIDRA_DIR=$GHIDRA_DIR" >> "$GITHUB_ENV"
+      - name: Cache decrypted XEX + lifted IR
         uses: actions/cache@v4
         with:
           path: |
             build/ir
-            build/obj
-          key: rottr-${{ hashFiles('runtime/src/**') }}
-      - name: Analyze + lift + compile (placeholder)
+            decrypted.xex
+          key: rottr-ir-${{ hashFiles('runtime/src/**') }}
+      - name: Decrypt XEX (key from secret)
+        env:
+          XEX_KEY: ${{ secrets.XEX_KEY }}
         run: |
-          echo "Wire Ghidra headless + xex_decrypt + PPC64 lifter + NDK arm64 here."
-          echo "See docs/MASTER_PLAN.md sections 3 and 5."
+          # default.xex is never committed; supply it via the workflow's
+          # input artifact or a pre-step. Without it (and no cache) we skip.
+          if [ -f decrypted.xex ]; then
+            echo "using cached decrypted.xex"
+          elif [ -n "$XEX_KEY" ] && [ -f default.xex ]; then
+            python3 tools/xex_decrypt.py default.xex decrypted.xex --key "$XEX_KEY"
+          else
+            echo "no decrypted.xex (and no default.xex+XEX_KEY); skipping lift"
+            exit 0
+          fi
+      - name: Ghidra analysis + lift
+        if: hashFiles('decrypted.xex') != ''
+        run: |
+          sudo apt-get update && sudo apt-get install -y openjdk-17-jdk-headless
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          bash tools/run_ghidra_lift.sh
+      - name: Upload lifted IR
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lifted-ir
+          path: build/ir
+          if-no-files-found: ignore

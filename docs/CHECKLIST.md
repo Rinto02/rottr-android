@@ -26,6 +26,7 @@ MASTER_PLAN section 6). Do not check a box because the code compiles.
 - [x] Sized loads/stores (byte/half) in decoder, lifter, interpreter, emitter.
 - [x] `rottr_ppc2arm` CLI: raw PPC64 block -> AArch64 (used by CI/Ghidra).
 - [x] Ghidra headless lift script (`tools/ghidra/ghidra_lift.py`).
+- [x] Ghidra CI job wired (`.github/workflows/build.yml` + `tools/run_ghidra_lift.sh`).
 - [ ] Recompiler lifts the function at entry RVA 0x82b00790 to arm64.
 - [ ] Recompiled entry executes on arm64 without an unsupported-instruction stop.
 - [ ] PPC64 interpreter reference passes the same block (cross-check).
