@@ -1,0 +1,99 @@
+#include "cpu_ppc64/ppc64_lift.h"
+
+namespace rottr {
+
+IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
+    IrInst ir;
+    ir.pc = pc;
+    switch (in.op) {
+    case PpcOp::Li:
+    case PpcOp::Lis:
+        ir.op = IrOp::MovImm;
+        ir.rd = in.rd;
+        ir.imm = (in.op == PpcOp::Lis) ? (in.imm << 16) : in.imm;
+        break;
+    case PpcOp::Addi:
+    case PpcOp::Addis:
+        ir.op = IrOp::AddImm;
+        ir.rd = in.rd;
+        ir.ra = in.ra;
+        ir.imm = (in.op == PpcOp::Addis) ? (in.imm << 16) : in.imm;
+        break;
+    case PpcOp::Add: case PpcOp::Addo:
+        ir.op = IrOp::Add; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::Subf: case PpcOp::Subfo:
+        ir.op = IrOp::SubFrom; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::Neg: case PpcOp::Nego:
+        ir.op = IrOp::Neg; ir.rd = in.rd; ir.ra = in.ra; break;
+    case PpcOp::Mullw: case PpcOp::Mullwo:
+        ir.op = IrOp::Mul; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::And: ir.op = IrOp::And; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::Or:  ir.op = IrOp::Or;  ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::Xor: ir.op = IrOp::Xor; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::Nor: ir.op = IrOp::Nor; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::Ori:  ir.op = IrOp::OrImm;  ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Xori: ir.op = IrOp::XorImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Andi: ir.op = IrOp::AndImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Lwz: case PpcOp::Lbz: case PpcOp::Lha: case PpcOp::Lhz:
+    case PpcOp::Lwa: case PpcOp::Lhau:
+        ir.op = IrOp::Load; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Stw: case PpcOp::Stwu: case PpcOp::Stb: case PpcOp::Stbu:
+    case PpcOp::Sth: case PpcOp::Sthu:
+        ir.op = IrOp::Store; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Cmpi: case PpcOp::Cmpl:
+        ir.op = IrOp::CmpImm; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::B:
+        ir.op = IrOp::Branch; ir.imm = in.imm; break;
+    case PpcOp::Bc:
+        ir.op = IrOp::BranchCond; ir.imm = in.bd; ir.bo = in.bo; ir.bi = in.bi; break;
+    case PpcOp::Bclr: case PpcOp::Bcctr:
+        ir.op = IrOp::BranchLink; break;
+    case PpcOp::Rlwinm:
+        // rlwinm is a rotate+mask; model as a register move placeholder.
+        ir.op = IrOp::MovReg; ir.rd = in.rd; ir.ra = in.ra; break;
+    default:
+        ir.op = IrOp::Unknown; break;
+    }
+    return ir;
+}
+
+std::vector<IrInst> ppc_lift_block(const uint32_t *words, size_t count) {
+    std::vector<IrInst> out;
+    for (size_t i = 0; i < count; ++i) {
+        PpcInsn in = ppc_decode(words[i]);
+        IrInst ir = ppc_lift(in, uint32_t(i) * 4);
+        out.push_back(ir);
+        if (ir.op == IrOp::Branch || ir.op == IrOp::BranchLink)
+            break; // basic block ends at an unconditional branch/return
+    }
+    return out;
+}
+
+const char *ir_op_name(IrOp op) {
+    switch (op) {
+    case IrOp::MovImm: return "mov_imm";
+    case IrOp::MovReg: return "mov_reg";
+    case IrOp::Add: return "add";
+    case IrOp::AddImm: return "add_imm";
+    case IrOp::SubFrom: return "subf";
+    case IrOp::Neg: return "neg";
+    case IrOp::Mul: return "mul";
+    case IrOp::And: return "and";
+    case IrOp::Or: return "or";
+    case IrOp::Xor: return "xor";
+    case IrOp::Nor: return "nor";
+    case IrOp::AndImm: return "and_imm";
+    case IrOp::OrImm: return "or_imm";
+    case IrOp::XorImm: return "xor_imm";
+    case IrOp::Load: return "load";
+    case IrOp::Store: return "store";
+    case IrOp::CmpImm: return "cmp_imm";
+    case IrOp::Branch: return "branch";
+    case IrOp::BranchCond: return "branch_cond";
+    case IrOp::BranchLink: return "branch_link";
+    case IrOp::Unknown: return "unknown";
+    default: return "nop";
+    }
+}
+
+} // namespace rottr

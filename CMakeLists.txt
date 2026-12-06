@@ -10,6 +10,8 @@ option(ROTTR_BUILD_HOST_TESTS "Build host-side tests" ON)
 add_library(rottr_core STATIC
     runtime/src/loader/xex_image.cpp
     runtime/src/xbox/xbox_abi.cpp
+    runtime/src/cpu_ppc64/ppc64_decode.cpp
+    runtime/src/cpu_ppc64/ppc64_lift.cpp
 )
 target_include_directories(rottr_core PUBLIC runtime/src)
 
@@ -22,6 +24,14 @@ if(ROTTR_BUILD_HOST_TESTS)
   add_executable(test_xbox_abi tests/test_xbox_abi.cpp)
   target_link_libraries(test_xbox_abi PRIVATE rottr_core)
   add_test(NAME xbox_abi COMMAND test_xbox_abi)
+
+  add_executable(test_ppc64_decode tests/test_ppc64_decode.cpp)
+  target_link_libraries(test_ppc64_decode PRIVATE rottr_core)
+  add_test(NAME ppc64_decode COMMAND test_ppc64_decode)
+
+  add_executable(test_ppc64_lift tests/test_ppc64_lift.cpp)
+  target_link_libraries(test_ppc64_lift PRIVATE rottr_core)
+  add_test(NAME ppc64_lift COMMAND test_ppc64_lift)
 endif()
 
 # ---- Android arm64 runtime (built by CI / NDK toolchain) -------------------

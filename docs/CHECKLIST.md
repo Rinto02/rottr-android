@@ -17,6 +17,8 @@ MASTER_PLAN section 6). Do not check a box because the code compiles.
 
 ## M2 - Entry (PPC64 static recompiler)
 - [ ] Ghidra headless (CI) discovers functions in the decrypted XEX.
+- [x] PPC64 decoder (`ppc64_decode`) validated against llvm-mc ground truth.
+- [x] PPC64 -> IR lifter (`ppc64_lift`) with basic-block support.
 - [ ] Recompiler lifts the function at entry RVA 0x82b00790 to arm64.
 - [ ] Recompiled entry executes on arm64 without an unsupported-instruction stop.
 - [ ] PPC64 interpreter reference passes the same block (cross-check).
