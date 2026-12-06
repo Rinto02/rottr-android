@@ -61,72 +61,70 @@ uint32_t enc_str(int rt, int rn, uint32_t imm8scaled) {
 }
 // BR Xn  (return / indirect branch)
 uint32_t enc_br(int rn) { return 0xD61F0000u | (uint32_t(rn) << 5); }
+
+// The emitter maps guest rN -> arm xN, but x18 is the platform register on
+// Android and must not be used. Remap guest r18 to x16 (IP0).
+inline int arm(int guest_r) { return (guest_r & 31) == 18 ? 16 : (guest_r & 31); }
 } // namespace
 
 bool arm64_emit_ir(const IrInst &ir, std::vector<uint32_t> &out) {
+    const int rd = arm(ir.rd), ra = arm(ir.ra), rb = arm(ir.rb);
     switch (ir.op) {
     case IrOp::Nop:
         out.push_back(0xD503201Fu); // nop
         return true;
     case IrOp::MovImm: {
         uint64_t v = uint64_t(ir.imm);
-        out.push_back(enc_movz(ir.rd, uint16_t(v & 0xFFFF)));
+        out.push_back(enc_movz(rd, uint16_t(v & 0xFFFF)));
         if (v >> 16)
-            out.push_back(enc_movk16(ir.rd, uint16_t((v >> 16) & 0xFFFF)));
+            out.push_back(enc_movk16(rd, uint16_t((v >> 16) & 0xFFFF)));
         return true;
     }
     case IrOp::MovReg:
-        out.push_back(enc_orr_reg(ir.rd, 31, ir.ra)); // mov rd, ra (orr rd, xzr, ra)
+        out.push_back(enc_orr_reg(rd, 31, ra)); // mov rd, ra
         return true;
     case IrOp::Add:
-        out.push_back(enc_add_reg(ir.rd, ir.ra, ir.rb));
+        out.push_back(enc_add_reg(rd, ra, rb));
         return true;
     case IrOp::AddImm:
-        out.push_back(enc_add_imm(ir.rd, ir.ra, uint16_t(ir.imm)));
+        out.push_back(enc_add_imm(rd, ra, uint16_t(ir.imm)));
         return true;
     case IrOp::SubFrom: // rd = rb - ra
-        out.push_back(enc_sub_reg(ir.rd, ir.rb, ir.ra));
+        out.push_back(enc_sub_reg(rd, rb, ra));
         return true;
-    case IrOp::Neg: // rd = -ra  => sub rd, xzr, ra
-        out.push_back(enc_sub_reg(ir.rd, 31, ir.ra));
+    case IrOp::Neg: // rd = -ra
+        out.push_back(enc_sub_reg(rd, 31, ra));
         return true;
     case IrOp::Mul:
-        out.push_back(enc_mul(ir.rd, ir.ra, ir.rb));
+        out.push_back(enc_mul(rd, ra, rb));
         return true;
     case IrOp::And:
-        out.push_back(enc_and_reg(ir.rd, ir.ra, ir.rb));
+        out.push_back(enc_and_reg(rd, ra, rb));
         return true;
     case IrOp::Or:
-        out.push_back(enc_orr_reg(ir.rd, ir.ra, ir.rb));
+        out.push_back(enc_orr_reg(rd, ra, rb));
         return true;
     case IrOp::Xor:
-        out.push_back(enc_eor_reg(ir.rd, ir.ra, ir.rb));
+        out.push_back(enc_eor_reg(rd, ra, rb));
         return true;
-    case IrOp::Nor: { // rd = ~(ra|rb): orr rd,ra,rb ; orn via mvn not here; use orr then not
-        out.push_back(enc_orr_reg(ir.rd, ir.ra, ir.rb));
-        // mvn rd, rd  == orn rd, rd, xzr? encode ORN rd, xzr, rd
-        out.push_back(0xAA2003E0u | uint32_t(ir.rd)); // orn rd, xzr, rd (rough)
-        return true;
-    }
     case IrOp::Load: {
         uint32_t off = uint32_t(uint64_t(ir.imm) / 8);
-        out.push_back(enc_ldr(ir.rd, ir.ra, off & 0xFFF));
+        out.push_back(enc_ldr(rd, ra, off & 0xFFF));
         return true;
     }
     case IrOp::Store: {
         uint32_t off = uint32_t(uint64_t(ir.imm) / 8);
-        out.push_back(enc_str(ir.rd, ir.ra, off & 0xFFF));
+        out.push_back(enc_str(rd, ra, off & 0xFFF));
         return true;
     }
     case IrOp::CmpImm:
-        out.push_back(enc_cmp_imm(ir.ra, uint16_t(ir.imm)));
+        out.push_back(enc_cmp_imm(ra, uint16_t(ir.imm)));
         return true;
     case IrOp::Branch:
-        // Unconditional B with 26-bit imm26 (imm/4). Fixups deferred.
         out.push_back(0x14000000u | (uint32_t((ir.imm / 4) & 0x3FFFFFF)));
         return true;
     case IrOp::BranchLink:
-        out.push_back(enc_br(30)); // br lr (return)
+        out.push_back(enc_br(30)); // br lr
         return true;
     case IrOp::BranchCond:
         return false; // not emitted yet

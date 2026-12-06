@@ -14,6 +14,7 @@ add_library(rottr_core STATIC
     runtime/src/cpu_ppc64/ppc64_lift.cpp
     runtime/src/cpu_ppc64/ppc64_interp.cpp
     runtime/src/cpu_ppc64/arm64_emit.cpp
+    runtime/src/cpu_ppc64/arm64_exec.cpp
 )
 target_include_directories(rottr_core PUBLIC runtime/src)
 
@@ -46,6 +47,10 @@ if(ROTTR_BUILD_HOST_TESTS)
   add_executable(test_e2e_ppc64_to_arm64 tests/test_e2e_ppc64_to_arm64.cpp)
   target_link_libraries(test_e2e_ppc64_to_arm64 PRIVATE rottr_core)
   add_test(NAME e2e_ppc64_to_arm64 COMMAND test_e2e_ppc64_to_arm64)
+
+  add_executable(test_arm64_exec tests/test_arm64_exec.cpp)
+  target_link_libraries(test_arm64_exec PRIVATE rottr_core)
+  add_test(NAME arm64_exec COMMAND test_arm64_exec)
 endif()
 
 # ---- Android arm64 runtime (built by CI / NDK toolchain) -------------------
