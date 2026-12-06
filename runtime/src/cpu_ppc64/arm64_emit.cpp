@@ -103,7 +103,13 @@ uint32_t enc_br(int rn) { return 0xD61F0000u | (uint32_t(rn) << 5); }
 
 // The emitter maps guest rN -> arm xN, but x18 is the platform register on
 // Android and must not be used. Remap guest r18 to x16 (IP0).
-inline int arm(int guest_r) { return (guest_r & 31) == 18 ? 16 : (guest_r & 31); }
+// Guest r31 must not map to x31: x31 is the zero register in orr/add/sub. It is
+// remapped to x17 (IP1). NOTE: guest r30 still maps to x30 (the arm link
+// register used by BranchLink); the register mapping needs a redesign.
+inline int arm(int guest_r) {
+    const int r = guest_r & 31;
+    return r == 18 ? 16 : (r == 31 ? 17 : r);
+}
 } // namespace
 
 bool arm64_emit_ir(const IrInst &ir, std::vector<uint32_t> &out) {

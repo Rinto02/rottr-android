@@ -4,11 +4,17 @@
 #include "cpu_ppc64/ppc64_interp.h"
 #include "test_common.h"
 
+#include <cstdio>
 #include <vector>
 
 using namespace rottr;
 
 static void run() {
+#if !defined(__aarch64__)
+    // The emitted AArch64 can only run on an aarch64 host (phone, Termux).
+    std::puts("SKIP: arm64_exec needs an aarch64 host");
+    return;
+#endif
     // li r3,1 ; li r4,2 ; add r3,r3,r4 ; blr
     std::vector<uint32_t> ppc = {
         0x38600001u, 0x38800002u, 0x7c632214u, 0x4e800020u,

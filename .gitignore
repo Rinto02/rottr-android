@@ -25,3 +25,5 @@ analysis/*.report.json
 # Python
 __pycache__/
 *.pyc
+# Local-only manifests of the user game files
+analysis/local/

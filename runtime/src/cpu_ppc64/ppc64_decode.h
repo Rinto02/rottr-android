@@ -28,7 +28,7 @@ enum class PpcOp {
     // XO-form
     Add, Addo, Subf, Subfo, Neg, Nego, Mullw, Mullwo,
     // logical
-    And, Or, Xor, Nor, Andi, Ori, Xori, Xoris, Andis,
+    And, Or, Xor, Nor, Andi, Ori, Oris, Xori, Xoris, Andis,
     // loads/stores (D-form)
     Lwz, Lwa, Lbz, Lbu, Lha, Lhau, Lhz, Ld,
     Stw, Stb, Sth, Stwu, Stbu, Sthu, Std, Stdu,

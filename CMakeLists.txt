@@ -70,6 +70,8 @@ endif()
 # ---- standalone CLI (always built) ----------------------------------------
 add_executable(rottr_ppc2arm runtime/src/cpu_ppc64/rottr_ppc2arm.cpp)
 target_link_libraries(rottr_ppc2arm PRIVATE rottr_core)
+add_executable(rottr_decode_dump tools/decode_dump.cpp)
+target_link_libraries(rottr_decode_dump PRIVATE rottr_core)
 
 add_executable(rottr_coverage runtime/src/cpu_ppc64/coverage.cpp)
 target_link_libraries(rottr_coverage PRIVATE rottr_core)

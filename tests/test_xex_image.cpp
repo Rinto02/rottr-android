@@ -1,6 +1,8 @@
 #include "loader/xex_image.h"
 #include "test_common.h"
 
+#include <cstdint>
+#include <cstring>
 #include <vector>
 
 using namespace rottr;
