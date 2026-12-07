@@ -37,11 +37,15 @@ R2. `rexglue init --project-name rottr --xex-path <decrypted_default.xex> --proj
     when the manifest exists. Never commit it: it contains game paths.
 R3. `rexglue codegen` on it. Done when it writes C++ and prints the function
     count. Record function count, time, output size, and every analysis warning
-    in `docs/REX_LOG.md`. Output stays local (git-ignored).
-R4. Build the generated project on the proot arm64 host (desktop runtime). Done
-    when it links. Running it needs a GPU; on the phone this stops at Vulkan.
+    in `docs/REX_LOG.md`. Output stays local (git-ignored). **Done 2026-12-08.**
+R4. Build the generated project on the host (desktop runtime). Done when it
+    links. Running it needs a GPU; on the phone this stops at Vulkan.
+    **Done 2026-12-08:** links and loads its modules on x86_64 (GPU-less).
 R5. Android port of the runtime (items 1-3 above), then NDK build in CI, then
     first phone log. Details after R1-R4 show what the generated code needs.
+    **In progress 2026-12-08:** `arm64-v8a` configures at API 28 with NDK r29
+    after the fixes in `patches/rexglue-sdk-android.patch`; `librexbase.so`
+    links; the build was stopped at 82/294 steps. No APK, nothing on device.
 
 Our own decoder/emitter work (A1-A7, B) stays as tests and tools; it is no longer
 on the critical path. Sections C-E of `TODO.md` are replaced by R1-R5 until R3 works.

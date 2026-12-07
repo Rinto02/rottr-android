@@ -7,6 +7,10 @@ the commit message or report. One task per commit, message ends with `[skip ci]`
 > **2026-12-07: the project switched to ReXGlue for the recompiler and runtime.
 > Follow `docs/REXGLUE_PLAN.md` (R1-R5) first. Sections B-E below are kept for
 > reference and are no longer on the critical path.**
+>
+> **2026-12-08: R3 (codegen) and R4 (desktop link) are done; R5 (Android) is in
+> progress and stopped mid-cross-build. See `docs/REX_LOG.md` for the evidence,
+> the SDK patch in `patches/`, and the exact stopping point.**
 
 ## Where to run things
 

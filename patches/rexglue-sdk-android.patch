@@ -1,0 +1,445 @@
+# ReXGlue SDK v0.13.1 — WIP Android (arm64-v8a) build fixes
+#
+# Apply from the SDK checkout root:
+#   git apply /path/to/patches/rexglue-sdk-android.patch
+#
+# Status 2026-12-08: these make rexbase and the kernel objects compile with
+# NDK r29 / android-28, but the cross-build was stopped before linking, so the
+# runtime has NOT been built or run on a device. Desktop builds are unaffected.
+
+diff --git a/include/rex/platform.h b/include/rex/platform.h
+index e86a6af2..e782b203 100644
+--- a/include/rex/platform.h
++++ b/include/rex/platform.h
+@@ -177,6 +177,13 @@
+ #define REX_API __attribute__((visibility("default")))
+ #endif
+ 
++#if REX_PLATFORM_ANDROID
++namespace rex {
++/** Device API level (ro.build.version.sdk), read once. */
++REX_API int GetAndroidAPILevel();
++}  // namespace rex
++#endif
++
+ /**
+  * Marks a declaration that rexppc exports.
+  *
+diff --git a/include/rex/platform/thread.h b/include/rex/platform/thread.h
+index 73b856b8..4980affb 100644
+--- a/include/rex/platform/thread.h
++++ b/include/rex/platform/thread.h
+@@ -345,6 +345,10 @@ struct REX_API Fiber {
+   bool is_thread_fiber_ = false;
+ 
+   static void Trampoline();
++#if REX_PLATFORM_ANDROID
++  /** Gives each Android fiber its own host thread; bionic has no ucontext. */
++  static void* ThreadTrampoline(void* argument);
++#endif
+ #endif
+ };
+ 
+diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
+index 91d0546c..687c25e2 100644
+--- a/src/base/CMakeLists.txt
++++ b/src/base/CMakeLists.txt
+@@ -166,6 +166,9 @@ target_include_directories(
+ 
+ if (APPLE)
+   target_link_libraries(rexbase PRIVATE pthread)
++elseif (ANDROID)
++  # bionic has threads and the realtime functions in libc; only dl and log are separate.
++  target_link_libraries(rexbase PRIVATE dl log)
+ elseif (UNIX)
+   target_link_libraries(rexbase PRIVATE pthread rt dl)
+ endif ()
+diff --git a/src/base/crash_posix.cpp b/src/base/crash_posix.cpp
+index 51824a1e..39915485 100644
+--- a/src/base/crash_posix.cpp
++++ b/src/base/crash_posix.cpp
+@@ -20,7 +20,12 @@
+ #include <cstring>
+ #include <format>
+ 
++#if REX_PLATFORM_ANDROID
++#include <cstdint>
++#include <unwind.h>
++#else
+ #include <execinfo.h>
++#endif
+ #include <pthread.h>
+ #include <signal.h>
+ #include <sys/mman.h>
+@@ -355,9 +360,39 @@ std::string_view DescribeCode(u64 address, std::span<char> out) {
+   return {out.data(), std::min(static_cast<size_t>(result.size), out.size())};
+ }
+ 
++#if REX_PLATFORM_ANDROID
++namespace {
++struct UnwindState {
++  void** frames;
++  int count;
++  int max_frames;
++};
++
++_Unwind_Reason_Code UnwindCallback(_Unwind_Context* context, void* arg) {
++  auto* state = static_cast<UnwindState*>(arg);
++  const auto instruction_pointer = _Unwind_GetIP(context);
++  if (instruction_pointer != 0) {
++    state->frames[state->count++] =
++        reinterpret_cast<void*>(static_cast<uintptr_t>(instruction_pointer));
++  }
++  return state->count >= state->max_frames ? _URC_END_OF_STACK : _URC_NO_REASON;
++}
++}  // namespace
++
++int CaptureBacktrace(void** frames, int max_frames) {
++  UnwindState state{frames, 0, max_frames};
++  _Unwind_Backtrace(UnwindCallback, &state);
++  return state.count;
++}
++#else
++int CaptureBacktrace(void** frames, int max_frames) {
++  return backtrace(frames, max_frames);
++}
++#endif
++
+ void LogBacktrace() {
+   void* frames[kBacktraceFrames] = {};
+-  const int count = backtrace(frames, kBacktraceFrames);
++  const int count = CaptureBacktrace(frames, kBacktraceFrames);
+   for (int i = 0; i < count; ++i) {
+     WriteBacktraceFrame(static_cast<u32>(i), reinterpret_cast<u64>(frames[i]));
+   }
+@@ -365,7 +400,7 @@ void LogBacktrace() {
+ 
+ [[nodiscard]] Result<void> InstallPlatform() {
+   void* primed = nullptr;
+-  backtrace(&primed, 1);
++  CaptureBacktrace(&primed, 1);
+   for (size_t i = 0; i < kReporterSignals.size(); ++i) {
+     struct sigaction current{};
+     if (sigaction(kReporterSignals[i], nullptr, &current) != 0) {
+diff --git a/src/base/fiber_posix.cpp b/src/base/fiber_posix.cpp
+index 56268eb0..aa0e8a57 100644
+--- a/src/base/fiber_posix.cpp
++++ b/src/base/fiber_posix.cpp
+@@ -15,16 +15,161 @@
+ #include <cassert>
+ #include <memory>
+ 
++#if REX_PLATFORM_ANDROID
++#include <pthread.h>
++#include <semaphore.h>
++
++#include <atomic>
++#include <mutex>
++#include <unordered_map>
++#endif
++
+ namespace rex::platform {
+ 
+ namespace {
+ thread_local Fiber* g_current_fiber = nullptr;
++
++#if REX_PLATFORM_ANDROID
++struct FiberThreadState {
++  sem_t wake{};
++  pthread_t thread{};
++  Fiber* return_to = nullptr;
++  std::atomic<bool> finished{false};
++};
++
++std::mutex g_states_mutex;
++std::unordered_map<Fiber*, std::unique_ptr<FiberThreadState>> g_states;
++
++FiberThreadState* FindState(Fiber* fiber) {
++  std::lock_guard lock(g_states_mutex);
++  const auto it = g_states.find(fiber);
++  return it == g_states.end() ? nullptr : it->second.get();
++}
++#endif
+ }  // namespace
+ 
+ Fiber* Fiber::GetCurrent() {
+   return g_current_fiber;
+ }
+ 
++#if REX_PLATFORM_ANDROID
++
++Fiber* Fiber::ConvertCurrentThread() {
++  auto f = std::make_unique<Fiber>();
++  auto state = std::make_unique<FiberThreadState>();
++  if (sem_init(&state->wake, 0, 0) != 0) {
++    return nullptr;
++  }
++  state->thread = pthread_self();
++  {
++    std::lock_guard lock(g_states_mutex);
++    g_states.emplace(f.get(), std::move(state));
++  }
++  f->is_thread_fiber_ = true;
++  g_current_fiber = f.get();
++  return f.release();
++}
++
++/*static*/ void* Fiber::ThreadTrampoline(void* argument) {
++  auto* fiber = static_cast<Fiber*>(argument);
++  FiberThreadState* state = FindState(fiber);
++  if (state == nullptr) {
++    return nullptr;
++  }
++  sem_wait(&state->wake);
++  g_current_fiber = fiber;
++  fiber->entry_(fiber->arg_);
++  state->finished.store(true);
++  Fiber* const back = state->return_to;
++  if (back != nullptr) {
++    if (FiberThreadState* back_state = FindState(back); back_state != nullptr) {
++      sem_post(&back_state->wake);
++    }
++  }
++  g_current_fiber = nullptr;
++  return nullptr;
++}
++
++Fiber* Fiber::Create(size_t stack_size, void (*entry)(void*), void* arg) {
++  auto fiber = std::make_unique<Fiber>();
++  fiber->entry_ = entry;
++  fiber->arg_ = arg;
++
++  auto state = std::make_unique<FiberThreadState>();
++  if (sem_init(&state->wake, 0, 0) != 0) {
++    return nullptr;
++  }
++
++  pthread_attr_t attributes;
++  if (pthread_attr_init(&attributes) != 0) {
++    sem_destroy(&state->wake);
++    return nullptr;
++  }
++  constexpr size_t kMinimumStack = 256 * 1024;
++  const size_t usable_stack = stack_size > kMinimumStack ? stack_size : kMinimumStack;
++  const bool started =
++      pthread_attr_setstacksize(&attributes, usable_stack) == 0 &&
++      pthread_create(&state->thread, &attributes, &Fiber::ThreadTrampoline, fiber.get()) == 0;
++  pthread_attr_destroy(&attributes);
++  if (!started) {
++    sem_destroy(&state->wake);
++    return nullptr;
++  }
++
++  {
++    std::lock_guard lock(g_states_mutex);
++    g_states.emplace(fiber.get(), std::move(state));
++  }
++  return fiber.release();
++}
++
++void Fiber::SwitchTo(Fiber* target) {
++  Fiber* const from = g_current_fiber;
++  FiberThreadState* target_state = FindState(target);
++  if (target_state == nullptr) {
++    return;
++  }
++  target_state->return_to = from;
++  g_current_fiber = target;
++  sem_post(&target_state->wake);
++  if (from != nullptr) {
++    if (FiberThreadState* from_state = FindState(from); from_state != nullptr) {
++      sem_wait(&from_state->wake);
++    }
++  }
++  g_current_fiber = from;
++}
++
++void Fiber::Destroy() {
++  std::unique_ptr<FiberThreadState> state;
++  {
++    std::lock_guard lock(g_states_mutex);
++    const auto it = g_states.find(this);
++    if (it != g_states.end()) {
++      state = std::move(it->second);
++      g_states.erase(it);
++    }
++  }
++  if (is_thread_fiber_) {
++    if (g_current_fiber == this) {
++      g_current_fiber = nullptr;
++    }
++  } else {
++    assert(this != g_current_fiber && "Destroy called on the currently running fiber");
++    assert((state == nullptr || state->finished.load()) &&
++           "Destroy called on a fiber that has not finished");
++    if (state != nullptr) {
++      pthread_join(state->thread, nullptr);
++    }
++  }
++  if (state != nullptr) {
++    sem_destroy(&state->wake);
++  }
++  delete this;
++}
++
++#else
++
+ Fiber* Fiber::ConvertCurrentThread() {
+   auto f = std::make_unique<Fiber>();
+   if (getcontext(&f->context_) == -1) {
+@@ -73,6 +218,8 @@ void Fiber::Destroy() {
+   delete this;
+ }
+ 
++#endif  // REX_PLATFORM_ANDROID
++
+ }  // namespace rex::platform
+ 
+ #endif  // REX_PLATFORM_LINUX || REX_PLATFORM_MAC
+diff --git a/src/base/memory_posix.cpp b/src/base/memory_posix.cpp
+index ab06f5ee..fdb465f9 100644
+--- a/src/base/memory_posix.cpp
++++ b/src/base/memory_posix.cpp
+@@ -63,7 +63,7 @@ namespace rex {
+ namespace memory {
+ 
+ /** Builds a shm_open name from a path, hashing long names on macOS (31 character limit). */
+-static std::string BuildSHMName(const std::filesystem::path& path) {
++[[maybe_unused]] static std::string BuildSHMName(const std::filesystem::path& path) {
+   std::string name = path.string();
+   for (char& c : name) {
+     if (c == '/') {
+@@ -334,7 +334,8 @@ bool QueryProtect(void* base_address, size_t& length, PageAccess& access_out) {
+ }
+ 
+ FileMappingHandle CreateFileMappingHandle(const std::filesystem::path& path, size_t length,
+-                                          PageAccess access, [[maybe_unused]] bool commit) {
++                                          [[maybe_unused]] PageAccess access,
++                                          [[maybe_unused]] bool commit) {
+ #if REX_PLATFORM_ANDROID
+   if (android_ASharedMemory_create_) {
+     int sharedmem_fd = android_ASharedMemory_create_(path.c_str(), length);
+@@ -419,7 +420,8 @@ void RemoveStaleFileMappings([[maybe_unused]] std::string_view prefix) {
+ #endif
+ }
+ 
+-void CloseFileMappingHandle(FileMappingHandle handle, const std::filesystem::path& path) {
++void CloseFileMappingHandle(FileMappingHandle handle,
++                            [[maybe_unused]] const std::filesystem::path& path) {
+   close(handle);
+ #if !REX_PLATFORM_ANDROID
+   auto full_path = BuildSHMName(path);
+diff --git a/src/base/threading_posix.cpp b/src/base/threading_posix.cpp
+index 7b519777..1f4d2841 100644
+--- a/src/base/threading_posix.cpp
++++ b/src/base/threading_posix.cpp
+@@ -17,7 +17,9 @@
+ static_assert(REX_PLATFORM_LINUX || REX_PLATFORM_MAC, "This file is POSIX-only");
+ 
+ #include <signal.h>
+-
++#if REX_PLATFORM_ANDROID
++#include <sys/system_properties.h>
++#endif
+ #include <algorithm>
+ #include <atomic>
+ #include <condition_variable>
+@@ -71,7 +73,7 @@ static_assert(REX_PLATFORM_LINUX || REX_PLATFORM_MAC, "This file is POSIX-only")
+ #if REX_PLATFORM_ANDROID
+ #include <dlfcn.h>
+ 
+-#include <rex/main_android.h>
++#include <cstring>
+ #endif
+ 
+ #if REX_PLATFORM_MAC
+@@ -116,6 +118,26 @@ __asm__(
+ #endif
+ #endif
+ 
++#if REX_PLATFORM_ANDROID
++namespace rex {
++
++// Copies at most capacity - 1 characters and terminates the result.
++inline void copy_truncating(char* destination, std::string_view source, std::size_t capacity) {
++  if (capacity == 0) {
++    return;
++  }
++  const std::size_t copied = source.size() < capacity - 1 ? source.size() : capacity - 1;
++  std::memcpy(destination, source.data(), copied);
++  destination[copied] = '\0';
++}
++
++inline void copy_truncating(char* destination, const char* source, std::size_t capacity) {
++  copy_truncating(destination, std::string_view(source), capacity);
++}
++
++}  // namespace rex
++#endif
++
+ namespace rex::platform {
+ 
+ #if REX_PLATFORM_ANDROID
+@@ -440,7 +462,7 @@ class WaitRegistration : public NonCopyable {
+ class PosixConditionBase {
+  public:
+   PosixConditionBase() {
+-#if REX_PLATFORM_LINUX
++#if REX_PLATFORM_GNU_LINUX
+     pthread_mutexattr_t attr;
+     if (pthread_mutexattr_init(&attr) == 0) {
+       if (pthread_mutexattr_setrobust(&attr, PTHREAD_MUTEX_ROBUST) == 0) {
+@@ -608,7 +630,7 @@ class PosixConditionBase {
+ 
+  private:
+   bool Lock() {
+-#if REX_PLATFORM_LINUX
++#if REX_PLATFORM_GNU_LINUX
+     auto native_mutex = static_cast<pthread_mutex_t*>(mutex_.native_handle());
+     const int result = pthread_mutex_lock(native_mutex);
+     if (result == EOWNERDEAD) {
+@@ -1139,7 +1161,7 @@ class PosixCondition<Thread> : public PosixConditionBase {
+           REX_ASSERT_ALWAYS();
+         }
+       } else {
+-        std::lock_guard<std::mutex> lock(android_pre_api_26_name_mutex_);
++        std::lock_guard<std::mutex> name_lock(android_pre_api_26_name_mutex_);
+         rex::copy_truncating(result.data(), android_pre_api_26_name_, result.size());
+       }
+ #else
+@@ -2184,8 +2206,8 @@ void SetCurrentThreadName(const std::string_view name) {
+   pthread_setname_np(pthread_self(), std::string(name).c_str());
+ #endif
+ #if REX_PLATFORM_ANDROID
+-  if (!g_android_pthread_getname_np && current_thread) {
+-    current_thread->GetCondition().SetAndroidPreAPI26Name(name);
++  if (!g_android_pthread_getname_np && g_current_thread) {
++    g_current_thread->GetCondition().SetAndroidPreAPI26Name(name);
+   }
+ #endif
+ }
+@@ -2213,3 +2235,24 @@ static void SignalHandler(int signal, siginfo_t* /*info*/, void* context) {
+ }
+ 
+ }  // namespace rex::platform
++
++#if REX_PLATFORM_ANDROID
++namespace rex {
++
++int GetAndroidAPILevel() {
++  static const int level = [] {
++    char value[PROP_VALUE_MAX] = {};
++    if (__system_property_get("ro.build.version.sdk", value) <= 0) {
++      return 0;
++    }
++    int parsed = 0;
++    for (const char* digit = value; *digit >= '0' && *digit <= '9'; ++digit) {
++      parsed = parsed * 10 + (*digit - '0');
++    }
++    return parsed;
++  }();
++  return level;
++}
++
++}  // namespace rex
++#endif

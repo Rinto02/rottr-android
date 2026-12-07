@@ -20,7 +20,14 @@ Android port of Rise of the Tomb Raider via recompilation. Experimental; not yet
 - Entry point / main loop: guest entry `0x82b00790` (RVA `0x00b00790`, image base
   `0x82000000`); host side `MainActivity` -> `NativeBridge` ->
   `runtime/src/android/jni_bridge.cpp`. There is no boot loop yet (TODO D1).
-- Target ABI: `arm64-v8a` only; minSdk 24, target/compileSdk 34, NDK 26.1 in CI.
+- Target ABI: `arm64-v8a` only; the app module uses minSdk 24, target/compileSdk
+  34, NDK 26.1 in CI. The ReXGlue runtime itself needs API 28 (`iconv` in bionic)
+  and a Clang >= 20 NDK (r29 for the cross-build).
+- ReXGlue track (Plan R): codegen is complete and the desktop runtime links and
+  loads (see `docs/REX_LOG.md`). The Android arm64 cross-build is unfinished: it
+  configures with NDK r29 at `android-28` only after applying
+  `patches/rexglue-sdk-android.patch`, then stopped at 82/294 steps. No Android
+  `.so` for `rottr`, no APK, and no device run yet.
 - Graphics backend: game D3D9 (`D3D9LTCG`) -> DXVK d3d9 -> Vulkan. Only the
   dispatch skeleton exists (`runtime/src/graphics/d3d9_dispatch.cpp`).
 - Test / run steps: 13 ctest binaries; `XEX=/abs/decrypted_default.xex ctest
