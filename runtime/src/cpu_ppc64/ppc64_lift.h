@@ -90,7 +90,8 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc);
 
 // Lift a basic block (array of big-endian words) until an unconditional branch
 // or `count` instructions. Returns the IR plus the number of words consumed.
-std::vector<IrInst> ppc_lift_block(const uint32_t *words, size_t count);
+std::vector<IrInst> ppc_lift_block(const uint32_t *words, size_t count,
+                                   uint32_t base_pc = 0);
 
 const char *ir_op_name(IrOp op);
 

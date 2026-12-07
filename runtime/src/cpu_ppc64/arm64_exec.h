@@ -1,27 +1,29 @@
-// arm64_exec.h - run emitted AArch64 code in-memory and observe results.
+// arm64_exec.h - run emitted AArch64 blocks in-memory (aarch64 hosts only).
 //
-// arm64_execute wraps the emitted block in a small prologue/epilogue so the
-// host can pass input registers and read output registers back:
-//   * x0 = pointer to Arm64Regs (input x[0..30])
-//   * the block runs
-//   * x0..x15 are written back into the Arm64Regs struct
-// This makes emitted code observable and lets tests compare it to the
-// reference interpreter. Pure (mmap-based), host-testable.
+// An emitted block is a leaf function void(PpcContext *, uint8_t *membase), see
+// arm64_emit.h. arm64_execute maps it executable, calls it, and unmaps it. Used
+// by the tests to compare emitted code with the reference interpreter.
 #pragma once
+
+#include "cpu_ppc64/ppc_context.h"
 
 #include <cstdint>
 #include <vector>
 
 namespace rottr {
 
-struct Arm64Regs {
-    uint64_t x[31] = {};
-    uint32_t nzcv = 0;
-};
+// True when this build can execute AArch64 code (an aarch64 host).
+constexpr bool arm64_exec_supported() {
+#if defined(__aarch64__)
+    return true;
+#else
+    return false;
+#endif
+}
 
-// Run `code` (which must end in `br lr`) with the register file in `regs`.
-// Input registers are loaded from `regs`; output registers x0..x15 are stored
-// back into `regs`. Returns false on mmap/mprotect failure.
-bool arm64_execute(const std::vector<uint32_t> &code, Arm64Regs &regs);
+// Run `code` with x0 = &ctx and x1 = membase. `code` must end in `ret`.
+// Returns false if the host is not aarch64 or on mmap/mprotect failure.
+bool arm64_execute(const std::vector<uint32_t> &code, PpcContext &ctx,
+                   uint8_t *membase);
 
 } // namespace rottr

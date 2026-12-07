@@ -270,20 +270,20 @@ static void run() {
         CHECK(s2.cr[0].eq == 1);
     }
     {
-        // The arm64 emitter does not model CR updates or update forms yet, so
-        // it must refuse those instructions instead of emitting wrong code.
+        // The arm64 emitter models Rc, update forms and Load32 (A7); behaviour
+        // is checked against this interpreter in test_arm64_exec.
         std::vector<uint32_t> code;
         std::vector<uint32_t> recw = {0x7c632839u};
         std::vector<IrInst> rec = ppc_lift_block(recw.data(), recw.size());
-        CHECK(!arm64_emit_block(rec, code));
+        CHECK(arm64_emit_block(rec, code));
         code.clear();
         std::vector<uint32_t> updw = {0x84640008u};
         std::vector<IrInst> upd = ppc_lift_block(updw.data(), updw.size());
-        CHECK(!arm64_emit_block(upd, code));
+        CHECK(arm64_emit_block(upd, code));
         code.clear();
         std::vector<uint32_t> plw = {0x80640008u};
         std::vector<IrInst> pl = ppc_lift_block(plw.data(), plw.size());
-        CHECK(!arm64_emit_block(pl, code)); // Load32 has no encoding yet
+        CHECK(arm64_emit_block(pl, code));
     }
 
     // ---- A6: branches, LR and CTR. Program words are llvm-mc encodings with
@@ -375,12 +375,12 @@ static void run() {
         CHECK(r.halted);
         CHECK(s.r[3] == 42);
         CHECK(r.steps == 5); // li, mtctr, bctr + li, blr
-        // An indirect target is still refused by the emitter (no LR/CTR there).
+        // bctr is emitted: the target comes from ctx->ctr.
         std::vector<uint32_t> cw = {0x4e800420u};
         std::vector<IrInst> ctv = ppc_lift_block(cw.data(), cw.size());
         CHECK(ctv.size() == 1 && ctv[0].op == IrOp::BranchReg && ctv[0].from_ctr);
         std::vector<uint32_t> code;
-        CHECK(!arm64_emit_block(ctv, code));
+        CHECK(arm64_emit_block(ctv, code));
     }
 }
 TEST_MAIN("ppc64_interp")

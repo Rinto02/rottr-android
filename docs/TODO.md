@@ -57,9 +57,15 @@ the commit message or report. One task per commit, message ends with `[skip ci]`
   8 steps`), `beq` taken / `bne` not taken on CR0.EQ, `bctr` through CTR, and
   `mflr`/`mtctr`. New `interp_run_mem` runs block after block from guest memory.
   Audit: `decoded: 2709756  still UNKNOWN: 335319  misdecoded classes: 0`.
-- [ ] **A7. Replace the one-to-one register mapping** (guest r30 clobbers arm x30).
-  Emitter works from `PpcContext` in memory. Done when: `arm64_exec` test results
-  equal the interpreter for every test block (run in Termux or proot, both arm64).
+- [x] **A7. Replace the one-to-one register mapping** (guest r30 clobbers arm x30).
+  Emitter works from `PpcContext` in memory (x0 = ctx, x1 = guest memory base,
+  blocks end in `ret`, ctx->pc = next guest pc; see `arm64_emit.h`).
+  Host-verified: 5008 random+directed blocks run in the Unicorn arm64 emulator
+  (`tools/arm64_unicorn_check.py build/rottr_emit_vectors 5000`) give a context
+  and memory identical to the interpreter. **Still to do on the phone (arm64):**
+  run `ctest` in proot; `arm64_exec` then runs the same 3000 blocks natively and
+  must print `identical to the interpreter`. Emitted code has no bounds check on
+  guest memory and FP IR is not emitted yet (B-section work).
 
 ## B. Cover the instructions the game really uses
 

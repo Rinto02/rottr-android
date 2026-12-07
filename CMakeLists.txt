@@ -93,6 +93,9 @@ if(NOT ROTTR_BUILD_ANDROID)
   add_executable(rottr_decode_dump tools/decode_dump.cpp)
   target_link_libraries(rottr_decode_dump PRIVATE rottr_core)
 
+  add_executable(rottr_emit_vectors tools/emit_vectors.cpp)
+  target_link_libraries(rottr_emit_vectors PRIVATE rottr_core)
+
   add_executable(rottr_coverage runtime/src/cpu_ppc64/coverage.cpp)
   target_link_libraries(rottr_coverage PRIVATE rottr_core)
 endif()

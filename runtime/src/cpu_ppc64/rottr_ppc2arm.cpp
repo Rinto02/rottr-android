@@ -38,7 +38,9 @@ int main(int argc, char **argv) {
 
     std::vector<uint32_t> code;
     size_t ok = 0;
-    for (size_t i = 0; i < ppc.size();) {
+    bool ended_in_branch = false;
+    size_t i = 0;
+    for (; i < ppc.size();) {
         PpcInsn in2 = ppc_decode(ppc[i]);
         IrInst ir = ppc_lift(in2, uint32_t(i) * 4);
         std::vector<uint32_t> one;
@@ -51,9 +53,13 @@ int main(int argc, char **argv) {
         ++ok;
         ++i;
         if (ir.op == IrOp::Branch || ir.op == IrOp::BranchReg ||
-            ir.op == IrOp::BranchCond)
+            ir.op == IrOp::BranchCond) {
+            ended_in_branch = true;
             break;
+        }
     }
+    if (!ended_in_branch && ok)
+        arm64_emit_fallthrough(uint64_t(i) * 4, code);
 
     std::FILE *out = (out_path[0] == '-' && out_path[1] == 0) ? stdout : std::fopen(out_path, "wb");
     if (!out) { std::fprintf(stderr, "cannot open %s\n", out_path); return 1; }

@@ -132,13 +132,14 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
     return ir;
 }
 
-std::vector<IrInst> ppc_lift_block(const uint32_t *words, size_t count) {
+std::vector<IrInst> ppc_lift_block(const uint32_t *words, size_t count,
+                                   uint32_t base_pc) {
     std::vector<IrInst> out;
     for (size_t i = 0; i < count; ++i) {
         PpcInsn in = ppc_decode(words[i]);
         if (in.op == PpcOp::Unknown || in.op == PpcOp::Invalid)
             break; // the block ends before an instruction we cannot lift
-        IrInst ir = ppc_lift(in, uint32_t(i) * 4);
+        IrInst ir = ppc_lift(in, base_pc + uint32_t(i) * 4);
         if (ir.op == IrOp::Unknown)
             break; // decoded, but not liftable yet (e.g. mfspr of an odd SPR)
         out.push_back(ir);

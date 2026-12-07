@@ -1,6 +1,7 @@
 #include "xbox/xbox_imports.h"
 #include "test_common.h"
 
+#include <cstring>
 #include <vector>
 
 using namespace rottr;
