@@ -14,6 +14,8 @@ import argparse, collections, re, shutil, struct, subprocess, sys
 
 ALIASES = {  # llvm-mc prints simplified mnemonics; map them to the base op
     "mr": "or", "li": "addi", "lis": "addis", "nop": "ori", "not": "nor",
+    # subc/subco are the swapped-operand spellings of the very same encoding.
+    "subc": "subfc", "subco": "subfc", "subfco": "subfc",
     "slwi": "rlwinm", "srwi": "rlwinm", "clrlwi": "rlwinm", "rotlwi": "rlwinm",
     "extlwi": "rlwinm", "clrlslwi": "rlwinm", "rotrwi": "rlwinm",
     "inslwi": "rlwimi", "insrwi": "rlwimi",

@@ -2,11 +2,13 @@
 
 namespace rottr {
 
-// Sign-extend the low `bits` of `v`.
+// Sign-extend the low `bits` of `v`. The subtraction must be reinterpreted as
+// signed 32-bit before widening: doing it in uint32_t turns -1 into 0xFFFFFFFF
+// (4294967295), which silently broke every negative D-form immediate.
 static int64_t sext(uint32_t v, int bits) {
     uint32_t m = 1u << (bits - 1);
     v &= (bits == 32) ? 0xFFFFFFFFu : ((1u << bits) - 1u);
-    return (int64_t)((v ^ m) - m);
+    return (int64_t)(int32_t)((v ^ m) - m);
 }
 
 // Register-field convention used by every PpcInsn:
@@ -41,6 +43,12 @@ PpcInsn ppc_decode(uint32_t w) {
         in.rd = f2; in.ra = f1; in.imm = uimm;
         return in;
     };
+    // Compare instructions put the target CR field in bits 6-8 and the operand
+    // size (L: 0 = 32-bit, 1 = 64-bit) in bit 10; there is no destination GPR.
+    auto cmpfields = [&]() {
+        in.crf = f1 >> 2;
+        in.l = f1 & 1;
+    };
 
     switch (op) {
     case 14: // addi / li
@@ -49,20 +57,33 @@ PpcInsn ppc_decode(uint32_t w) {
     case 15: // addis / lis
         dform((f2 == 0) ? PpcOp::Lis : PpcOp::Addis);
         return in;
-    case 10: // cmpli (zero-extended immediate)
+    case 12: return dform(PpcOp::Addic);        // addic: sets XER.CA
+    case 13: return dform(PpcOp::AddicRecord);  // addic.: also sets CR0
+    case 10: // cmpli / cmpldi (zero-extended immediate)
         dform(PpcOp::Cmpl);
         in.imm = uimm;
+        cmpfields();
         return in;
-    case 11: return dform(PpcOp::Cmpi);
+    case 11: // cmpi / cmpdi (sign-extended immediate)
+        dform(PpcOp::Cmpi);
+        cmpfields();
+        return in;
     case 24: return logicalD(PpcOp::Ori);
     case 25: return logicalD(PpcOp::Oris);
     case 26: return logicalD(PpcOp::Xori);
     case 27: return logicalD(PpcOp::Xoris);
-    case 28: return logicalD(PpcOp::Andi);
-    case 29: return logicalD(PpcOp::Andis);
+    case 28: // andi./andis. always record into CR0; bit 0 is part of the opcode
+        in.rc = 1;
+        return logicalD(PpcOp::Andi);
+    case 29:
+        in.rc = 1;
+        return logicalD(PpcOp::Andis);
     case 32: return dform(PpcOp::Lwz);
+    case 33: return dform(PpcOp::Lwzu);
     case 34: return dform(PpcOp::Lbz);
+    case 35: return dform(PpcOp::Lbzu);
     case 40: return dform(PpcOp::Lhz);
+    case 41: return dform(PpcOp::Lhzu);
     case 42: return dform(PpcOp::Lha);
     case 43: return dform(PpcOp::Lhau);
     case 36: return dform(PpcOp::Stw);
@@ -75,7 +96,8 @@ PpcInsn ppc_decode(uint32_t w) {
     case 52: return dform(PpcOp::Stfs);
     case 58: { // DS-form: ld / ldu / lwa
         const uint32_t sub = w & 3;
-        dform(sub == 0 ? PpcOp::Ld : (sub == 2 ? PpcOp::Lwa : PpcOp::Unknown));
+        dform(sub == 0 ? PpcOp::Ld : (sub == 1 ? PpcOp::Ldu
+                                               : (sub == 2 ? PpcOp::Lwa : PpcOp::Unknown)));
         in.imm = sext(w & 0xFFFC, 16);
         return in;
     }
@@ -167,11 +189,23 @@ PpcInsn ppc_decode(uint32_t w) {
         else if (xo9 == 104) in.op = in.oe ? PpcOp::Nego  : PpcOp::Neg;
         else                 in.op = in.oe ? PpcOp::Mullwo : PpcOp::Mullw;
         return in;
+    case 8: // subfc / subfco: sets XER.CA
+        in.form = PpcForm::XOForm;
+        in.rd = f1; in.ra = f2; in.rb = f3;
+        in.op = PpcOp::Subfc;
+        return in;
     default: break;
     }
     in.form = PpcForm::XForm;
     in.rd = f2; in.ra = f1; in.rb = f3; // rA is the destination, rS the source
     switch (xo) {
+    case 0:   // cmp: signed compare into CR[BF]
+    case 32: { // cmpl: unsigned compare into CR[BF]
+        in.ra = f2; in.rb = f3; cmpfields();
+        if (xo == 0) in.op = in.l ? PpcOp::Cmpd : PpcOp::Cmpw;
+        else         in.op = in.l ? PpcOp::Cmpld : PpcOp::Cmplw;
+        return in;
+    }
     case 28:  in.op = PpcOp::And;   return in;
     case 444: in.op = PpcOp::Or;    return in;
     case 316: in.op = PpcOp::Xor;   return in;
@@ -193,6 +227,13 @@ const char *ppc_op_name(PpcOp op) {
     case PpcOp::Lis: return "lis";
     case PpcOp::Cmpi: return "cmpi";
     case PpcOp::Cmpl: return "cmpl";
+    case PpcOp::Addic: return "addic";
+    case PpcOp::AddicRecord: return "addic.";
+    case PpcOp::Subfc: return "subfc";
+    case PpcOp::Cmpw: return "cmpw";
+    case PpcOp::Cmpd: return "cmpd";
+    case PpcOp::Cmplw: return "cmplw";
+    case PpcOp::Cmpld: return "cmpld";
     case PpcOp::Add: return "add";
     case PpcOp::Addo: return "addo";
     case PpcOp::Subf: return "subf";
@@ -212,9 +253,12 @@ const char *ppc_op_name(PpcOp op) {
     case PpcOp::Andi: return "andi.";
     case PpcOp::Andis: return "andis.";
     case PpcOp::Lwz: return "lwz";
+    case PpcOp::Lwzu: return "lwzu";
+    case PpcOp::Lbzu: return "lbzu";
+    case PpcOp::Lhzu: return "lhzu";
+    case PpcOp::Ldu: return "ldu";
     case PpcOp::Lwa: return "lwa";
     case PpcOp::Lbz: return "lbz";
-    case PpcOp::Lbu: return "lbu";
     case PpcOp::Lha: return "lha";
     case PpcOp::Lhau: return "lhau";
     case PpcOp::Lhz: return "lhz";

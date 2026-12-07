@@ -24,13 +24,15 @@ enum class PpcForm {
 enum class PpcOp {
     Invalid = 0,
     // D-form
-    Addi, Addis, Li, Lis, Cmpi, Cmpl,
+    Addi, Addis, Li, Lis, Cmpi, Cmpl, Addic, AddicRecord,
     // XO-form
-    Add, Addo, Subf, Subfo, Neg, Nego, Mullw, Mullwo,
+    Add, Addo, Subf, Subfo, Subfc, Neg, Nego, Mullw, Mullwo,
     // logical
     And, Or, Xor, Nor, Andi, Ori, Oris, Xori, Xoris, Andis,
-    // loads/stores (D-form)
-    Lwz, Lwa, Lbz, Lbu, Lha, Lhau, Lhz, Ld,
+    // register compares (X-form, carry their own CR field and L bit)
+    Cmpw, Cmpd, Cmplw, Cmpld,
+    // loads/stores (D/DS-form); a trailing 'u' is the update form
+    Lwz, Lwzu, Lwa, Lbz, Lbzu, Lha, Lhau, Lhzu, Lhz, Ld, Ldu,
     Stw, Stb, Sth, Stwu, Stbu, Sthu, Std, Stdu,
     // M-form / rotates / shifts
     Rlwinm, Rlwimi, Srawi, Sraw, Extsw,
@@ -51,6 +53,8 @@ struct PpcInsn {
     int bo = 0, bi = 0, bd = 0;      // branch fields
     uint8_t lk = 0, aa = 0;          // branch flags
     int rc = 0, oe = 0;
+    int crf = 0;                     // target CR field (bits 6-8) of a compare
+    int l = 0;                       // L bit: 1 = 64-bit operand size
 };
 
 // Decode one big-endian word (already byte-swapped to host order).

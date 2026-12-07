@@ -113,6 +113,10 @@ inline int arm(int guest_r) {
 } // namespace
 
 bool arm64_emit_ir(const IrInst &ir, std::vector<uint32_t> &out) {
+    // The emitter does not model the record bit (CR updates) or the load/store
+    // update forms yet. Refuse rather than emit code with other semantics.
+    if (ir.rc || ir.update)
+        return false;
     const int rd = arm(ir.rd), ra = arm(ir.ra), rb = arm(ir.rb);
     switch (ir.op) {
     case IrOp::Nop:

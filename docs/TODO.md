@@ -33,11 +33,16 @@ the commit message or report. One task per commit, message ends with `[skip ci]`
   byte swap; no native-endian access anywhere in the interpreter.
   Done when: test stores `0x11223344` and the 4 bytes read back are 11 22 33 44.
   Done: `runtime/src/cpu_ppc64/ppc_memory.h`, `ppc_memory: 33 checks, 0 failures`.
-- [ ] **A5. Re-lift existing instructions correctly** on that model: `lwz` 4 bytes
+- [x] **A5. Re-lift existing instructions correctly** on that model: `lwz` 4 bytes
   zero-extended, `lha` sign-extended, update forms write back the base register,
   record bit (`.`) sets CR0, `addic`/`subfc` carry, `cmpw/cmplw/cmpwi/cmplwi` set CR.
   Done when: each has a test with the expected value computed by hand, and the
   decode audit is still 0.
+  Done: `ppc64_interp: 74 checks, 0 failures` (hand-computed `lwz`/`lha`/`lwzu`/
+  `stwu`/`addic`/`subfc`/`cmpw`/`cmplw`/`cmpwi`/`cmplwi`/`andi.` cases);
+  audit `decoded: 2634192  still UNKNOWN: 410883  misdecoded classes: 0`.
+  Also fixed: 16-bit immediate sign extension in the decoder (`-1` decoded as
+  4294967295); `lwz`/`lwa`/`stw`/`lha` widths.
 - [ ] **A6. Branches.** `b`, `bl` (sets LR), `bc` with BO/BI and CTR decrement, `bclr`,
   `bcctr`, `mflr`, `mtlr`, `mtctr`.
   Done when: tests for a counted loop and a call/return pair pass in the interpreter.

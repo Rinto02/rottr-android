@@ -5,6 +5,15 @@ namespace rottr {
 IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
     IrInst ir;
     ir.pc = pc;
+    ir.rc = in.rc != 0;   // record bit: also write CR[crf]
+    ir.crf = in.crf & 7;
+    ir.is64 = in.l != 0;  // compare operand size
+    // Loads and stores share one mapping; `update` marks the pre/post-indexed
+    // forms (lwzu/stwu/...) that also write the effective address to rA.
+    auto mem = [&](IrOp op, bool update) {
+        ir.op = op; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm;
+        ir.update = update;
+    };
     switch (in.op) {
     case PpcOp::Li:
     case PpcOp::Lis:
@@ -37,22 +46,39 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
     case PpcOp::Xoris: ir.op = IrOp::XorImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm << 16; break;
     case PpcOp::Andi: ir.op = IrOp::AndImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::Andis: ir.op = IrOp::AndImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm << 16; break;
-    case PpcOp::Lwz: case PpcOp::Lwa: case PpcOp::Lhau: case PpcOp::Ld:
-        ir.op = IrOp::Load; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
-    case PpcOp::Lbz:
-        ir.op = IrOp::Load8; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
-    case PpcOp::Lbu:
-        ir.op = IrOp::Load8; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
-    case PpcOp::Lha: case PpcOp::Lhz:
-        ir.op = IrOp::Load16; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
-    case PpcOp::Stw: case PpcOp::Stwu: case PpcOp::Std: case PpcOp::Stdu:
-        ir.op = IrOp::Store; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
-    case PpcOp::Stb: case PpcOp::Stbu:
-        ir.op = IrOp::Store8; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
-    case PpcOp::Sth: case PpcOp::Sthu:
-        ir.op = IrOp::Store16; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
-    case PpcOp::Cmpi: case PpcOp::Cmpl:
-        ir.op = IrOp::CmpImm; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Lwz:  mem(IrOp::Load32, false); break;   // zero-extended word
+    case PpcOp::Lwzu: mem(IrOp::Load32, true); break;
+    case PpcOp::Lwa:  mem(IrOp::Load32S, false); break;  // sign-extended word
+    case PpcOp::Ld:   mem(IrOp::Load, false); break;     // 8 bytes
+    case PpcOp::Ldu:  mem(IrOp::Load, true); break;
+    case PpcOp::Lbz:  mem(IrOp::Load8, false); break;
+    case PpcOp::Lbzu: mem(IrOp::Load8, true); break;
+    case PpcOp::Lhz:  mem(IrOp::Load16, false); break;   // zero-extended half
+    case PpcOp::Lhzu: mem(IrOp::Load16, true); break;
+    case PpcOp::Lha:  mem(IrOp::Load16S, false); break;  // sign-extended half
+    case PpcOp::Lhau: mem(IrOp::Load16S, true); break;
+    case PpcOp::Stw:  mem(IrOp::Store32, false); break;  // 4 bytes
+    case PpcOp::Stwu: mem(IrOp::Store32, true); break;
+    case PpcOp::Std:  mem(IrOp::Store, false); break;    // 8 bytes
+    case PpcOp::Stdu: mem(IrOp::Store, true); break;
+    case PpcOp::Stb:  mem(IrOp::Store8, false); break;
+    case PpcOp::Stbu: mem(IrOp::Store8, true); break;
+    case PpcOp::Sth:  mem(IrOp::Store16, false); break;
+    case PpcOp::Sthu: mem(IrOp::Store16, true); break;
+    case PpcOp::Cmpi:  ir.op = IrOp::CmpImm;  ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Cmpl:  ir.op = IrOp::CmpImmU; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Cmpw: case PpcOp::Cmpd:
+        ir.op = IrOp::CmpReg; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::Cmplw: case PpcOp::Cmpld:
+        ir.op = IrOp::CmpRegU; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::Addic: // rD = rA + SIMM, sets XER.CA
+        ir.op = IrOp::AddCarry; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm;
+        ir.rc = false; break;
+    case PpcOp::AddicRecord:
+        ir.op = IrOp::AddCarry; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm;
+        ir.rc = true; break;
+    case PpcOp::Subfc: // rD = ~rA + rB + 1, sets XER.CA
+        ir.op = IrOp::SubfcCarry; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
     case PpcOp::Rlwinm:
         ir.op = IrOp::RotMask; ir.rd = in.rd; ir.ra = in.ra;
         ir.sh = in.sh; ir.mb = in.mb; ir.me = in.me; break;
@@ -126,11 +152,19 @@ const char *ir_op_name(IrOp op) {
     case IrOp::Load: return "load";
     case IrOp::Load8: return "load8";
     case IrOp::Load16: return "load16";
+    case IrOp::Load16S: return "load16_s";
+    case IrOp::Load32: return "load32";
+    case IrOp::Load32S: return "load32_s";
     case IrOp::Store: return "store";
     case IrOp::Store8: return "store8";
     case IrOp::Store16: return "store16";
+    case IrOp::Store32: return "store32";
     case IrOp::CmpImm: return "cmp_imm";
+    case IrOp::CmpImmU: return "cmp_imm_u";
     case IrOp::CmpReg: return "cmp_reg";
+    case IrOp::CmpRegU: return "cmp_reg_u";
+    case IrOp::AddCarry: return "add_carry";
+    case IrOp::SubfcCarry: return "subfc";
     case IrOp::RotMask: return "rotmask";
     case IrOp::RotInsert: return "rotinsert";
     case IrOp::Srawi: return "srawi";

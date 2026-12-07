@@ -28,11 +28,19 @@ enum class IrOp {
     Load,     // rd = mem[ra + imm]  (8-byte)
     Load8,    // rd = zero-extended byte
     Load16,   // rd = zero-extended half
+    Load16S,  // rd = sign-extended half            (lha)
+    Load32,   // rd = zero-extended word            (lwz)
+    Load32S,  // rd = sign-extended word            (lwa)
     Store,    // mem[ra + imm] = rd (8-byte)
     Store8,   // mem[ra + imm] = low byte
     Store16,  // mem[ra + imm] = low half
-    CmpImm,   // compare ra vs imm -> cr
-    CmpReg,   // compare ra vs rb -> cr
+    Store32,  // mem[ra + imm] = low word           (stw)
+    CmpImm,   // signed compare ra vs imm -> CR[crf]
+    CmpImmU,  // unsigned compare ra vs imm -> CR[crf]
+    CmpReg,   // signed compare ra vs rb -> CR[crf]
+    CmpRegU,  // unsigned compare ra vs rb -> CR[crf]
+    AddCarry, // rd = ra + imm, sets XER.CA         (addic)
+    SubfcCarry, // rd = ~ra + rb + 1 = rb - ra, sets XER.CA
     RotMask,  // rd = rotl32(ra, sh) & mask(mb,me)
     RotInsert, // ra = (ra & ~mask) | (rotl32(rb,sh) & mask)
     Srawi,    // rd = ra >> imm (arithmetic, 32-bit)
@@ -56,6 +64,14 @@ struct IrInst {
     int bo = 0, bi = 0; // branch condition fields
     uint32_t sh = 0, mb = 0, me = 0; // rotate-mask fields
     uint32_t pc = 0;    // guest PC of the originating PPC instruction
+    // A5 semantics. `rc` is the record bit (Rc=1 in the encoding): the
+    // instruction also writes CR[crf] from its result. `update` is the
+    // load/store update form: rA is written back with the effective address.
+    // `is64` selects the 64-bit operand size of a compare (the L bit).
+    bool rc = false;
+    bool update = false;
+    bool is64 = false;
+    int crf = 0;
 };
 
 // Lift one decoded PPC instruction to IR.

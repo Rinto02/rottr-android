@@ -1,9 +1,16 @@
+#include "cpu_ppc64/arm64_emit.h"
 #include "cpu_ppc64/ppc64_interp.h"
 #include "test_common.h"
 
 #include <vector>
 
 using namespace rottr;
+
+// Decode + lift + interpret a small block on an existing guest state.
+static void run_on(InterpState &st, GuestMemory &mem, std::vector<uint32_t> words) {
+    std::vector<IrInst> ir = ppc_lift_block(words.data(), words.size());
+    interp_run(st, mem, ir);
+}
 
 static void run() {
     // li r3,1 ; li r4,2 ; add r3,r3,r4 ; blr  (same block as lifter test)
@@ -85,5 +92,189 @@ static void run() {
     CHECK(st7.f[6] == 5.0);
     CHECK(st7.f[8] == 3.0);
     CHECK(st7.f[10] == 8.0);
+
+    // ---- A5: load/store widths, sign extension, update forms, record bit,
+    // carry and compares. Every encoding below was produced by
+    // `llvm-mc -triple=powerpc64 -show-encoding`; expected values are hand-
+    // computed in the comments.
+    {
+        // lwz r3,8(r4) = 80640008. mem[0x108..0x10b] = F1 23 45 67 and the next
+        // byte is 0xAA: a 4-byte load must give 0x00000000F1234567, not the
+        // 0xF1234567AA000000 an 8-byte read would produce.
+        GuestMemory m; m.resize(0x1000);
+        m.store(0x108, 4, 0xF1234567u);
+        m.store(0x10C, 1, 0xAA);
+        InterpState s; s.r[4] = 0x100;
+        PpcInsn in = ppc_decode(0x80640008u);
+        CHECK(in.op == PpcOp::Lwz);
+        IrInst l = ppc_lift(in, 0);
+        CHECK(l.op == IrOp::Load32 && !l.update && l.imm == 8 && l.ra == 4);
+        run_on(s, m, {0x80640008u});
+        CHECK(s.r[3] == 0x00000000F1234567ull);
+        CHECK(s.r[4] == 0x100); // no update write-back on plain lwz
+    }
+    {
+        // lha r3,8(r4) = A8640008. mem[0x108..0x109] = FF FE = -2 -> sign-extended
+        // to 0xFFFFFFFFFFFFFFFE (zero-extending lhz would give 0xFFFE).
+        GuestMemory m; m.resize(0x1000);
+        m.store(0x108, 2, 0xFFFEu);
+        InterpState s; s.r[4] = 0x100;
+        IrInst l = ppc_lift(ppc_decode(0xA8640008u), 0);
+        CHECK(l.op == IrOp::Load16S);
+        run_on(s, m, {0xA8640008u});
+        CHECK(s.r[3] == 0xFFFFFFFFFFFFFFFEull);
+        // lhz r3,8(r4) = A0640008 stays zero-extended.
+        InterpState s2; s2.r[4] = 0x100;
+        run_on(s2, m, {0xA0640008u});
+        CHECK(s2.r[3] == 0x000000000000FFFEull);
+    }
+    {
+        // lwzu r3,8(r4) = 84640008: loads the word and writes 0x108 into r4.
+        GuestMemory m; m.resize(0x1000);
+        m.store(0x108, 4, 0xDEADBEEFu);
+        InterpState s; s.r[4] = 0x100;
+        IrInst l = ppc_lift(ppc_decode(0x84640008u), 0);
+        CHECK(l.op == IrOp::Load32 && l.update);
+        run_on(s, m, {0x84640008u});
+        CHECK(s.r[3] == 0xDEADBEEFull);
+        CHECK(s.r[4] == 0x108);
+        // lhau r3,8(r4) = AC640008: sign-extends 0x8000 to 0xFFFFFFFFFFFF8000.
+        GuestMemory m2; m2.resize(0x1000);
+        m2.store(0x108, 2, 0x8000u);
+        InterpState s2; s2.r[4] = 0x100;
+        run_on(s2, m2, {0xAC640008u});
+        CHECK(s2.r[3] == 0xFFFFFFFFFFFF8000ull);
+        CHECK(s2.r[4] == 0x108);
+    }
+    {
+        // stwu r3,8(r4) = 94640008: stores the low 4 bytes (55667788) and
+        // updates r4 to 0x108; the byte at 0x10c must stay untouched.
+        GuestMemory m; m.resize(0x1000);
+        InterpState s; s.r[3] = 0x1122334455667788ull; s.r[4] = 0x100;
+        IrInst st = ppc_lift(ppc_decode(0x94640008u), 0);
+        CHECK(st.op == IrOp::Store32 && st.update);
+        run_on(s, m, {0x94640008u});
+        CHECK(m.load(0x108, 4) == 0x55667788u);
+        CHECK(m.load(0x10C, 1) == 0);
+        CHECK(s.r[4] == 0x108);
+    }
+    {
+        // addic r3,r4,1 = 30640001 with r4 = 0xFFFFFFFFFFFFFFFF: 0xFFFF...FF + 1
+        // wraps to 0 and the unsigned carry out is 1. With r4 = 0x10 there is
+        // no carry. (A negative immediate such as -1 carries only when it
+        // wraps: 0 + 0xFFFF...FF has no carry out, as on hardware.)
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[4] = 0xFFFFFFFFFFFFFFFFull;
+        run_on(s, m, {0x30640001u});
+        CHECK(s.r[3] == 0);
+        CHECK(s.xer.ca == 1);
+        // addic r3,r4,1 = 30640001 with r4=0x10 -> r3=0x11 and no carry.
+        InterpState s2; s2.r[4] = 0x10;
+        run_on(s2, m, {0x30640001u});
+        CHECK(s2.r[3] == 0x11);
+        CHECK(s2.xer.ca == 0);
+        // The immediate is signed: addic r3,r4,-1 = 3064FFFF with r4 = 0 adds
+        // 0xFFFFFFFFFFFFFFFF -> r3 = -1 with no carry out.
+        InterpState s3; s3.r[4] = 0;
+        IrInst neg = ppc_lift(ppc_decode(0x3064FFFFu), 0);
+        CHECK(neg.imm == -1);
+        run_on(s3, m, {0x3064FFFFu});
+        CHECK(s3.r[3] == 0xFFFFFFFFFFFFFFFFull);
+        CHECK(s3.xer.ca == 0);
+        // addic. r3,r4,1 = 34640001 with r4 = -1 -> result 0, so CR0.EQ is set.
+        InterpState s4; s4.r[4] = 0xFFFFFFFFFFFFFFFFull;
+        IrInst a = ppc_lift(ppc_decode(0x34640001u), 0);
+        CHECK(a.op == IrOp::AddCarry && a.rc);
+        run_on(s4, m, {0x34640001u});
+        CHECK(s4.r[3] == 0);
+        CHECK(s4.cr[0].eq == 1 && s4.cr[0].lt == 0 && s4.cr[0].gt == 0);
+    }
+    {
+        // subfc r3,r4,r5 = 7c642810: r3 = r5 - r4 with the carry out of
+        // ~r4 + r5 + 1, which is 1 only when r5 >= r4 (unsigned).
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[4] = 3; s.r[5] = 2;
+        run_on(s, m, {0x7c642810u});
+        CHECK(s.r[3] == 0xFFFFFFFFFFFFFFFFull); // 2 - 3 = -1
+        CHECK(s.xer.ca == 0);                   // 2 < 3 -> no borrow-carry
+        InterpState s2; s2.r[4] = 3; s2.r[5] = 5;
+        run_on(s2, m, {0x7c642810u});
+        CHECK(s2.r[3] == 2);
+        CHECK(s2.xer.ca == 1);
+    }
+    {
+        // cmpw 0,r3,r4 = 7c032000: signed 32-bit compare into CR0.
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[3] = 1; s.r[4] = 2;
+        run_on(s, m, {0x7c032000u});
+        CHECK(s.cr[0].lt == 1 && s.cr[0].gt == 0 && s.cr[0].eq == 0);
+        InterpState s2; s2.r[3] = 3; s2.r[4] = 2;
+        run_on(s2, m, {0x7c032000u});
+        CHECK(s2.cr[0].gt == 1 && s2.cr[0].lt == 0 && s2.cr[0].eq == 0);
+        InterpState s3; s3.r[3] = 5; s3.r[4] = 5;
+        run_on(s3, m, {0x7c032000u});
+        CHECK(s3.cr[0].eq == 1 && s3.cr[0].lt == 0 && s3.cr[0].gt == 0);
+        // cmplw 0,r3,r4 = 7c032040 is unsigned: 0xFFFFFFFF (-1) > 1, while the
+        // signed cmpw above would say less-than. Both look at 32 bits only.
+        InterpState s4; s4.r[3] = 0xFFFFFFFFFFFFFFFFull; s4.r[4] = 1;
+        run_on(s4, m, {0x7c032040u});
+        CHECK(s4.cr[0].gt == 1 && s4.cr[0].lt == 0);
+        InterpState s5; s5.r[3] = 0xFFFFFFFFFFFFFFFFull; s5.r[4] = 1;
+        run_on(s5, m, {0x7c032000u});
+        CHECK(s5.cr[0].lt == 1);
+        // cmpd 0,r3,r4 = 7c232000 (L=1) compares all 64 bits: same registers
+        // give greater-than for r3 = 0x0000000100000000.
+        InterpState s6; s6.r[3] = 0x0000000100000000ull; s6.r[4] = 1;
+        run_on(s6, m, {0x7c232000u});
+        CHECK(s6.cr[0].gt == 1);
+        InterpState s7; s7.r[3] = 0x0000000100000000ull; s7.r[4] = 1;
+        run_on(s7, m, {0x7c032000u});
+        CHECK(s7.cr[0].lt == 1); // low 32 bits are 0 < 1
+    }
+    {
+        // cmpwi 2,r3,7 = 2d030007 writes CR2 and leaves CR0 alone.
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[3] = 7;
+        s.cr[0].lt = 1;
+        run_on(s, m, {0x2d030007u});
+        CHECK(s.cr[2].eq == 1 && s.cr[2].lt == 0 && s.cr[2].gt == 0);
+        CHECK(s.cr[0].lt == 1);
+        // cmplwi 3,r3,9 = 29830009: 0xFFFFFFFF > 9 unsigned -> CR3.GT.
+        InterpState s2; s2.r[3] = 0xFFFFFFFFu;
+        run_on(s2, m, {0x29830009u});
+        CHECK(s2.cr[3].gt == 1 && s2.cr[3].lt == 0);
+        // cmpwi 2,r3,-1 (2d03FFFF) with r3 = -1 is equal, not less-than.
+        InterpState s3; s3.r[3] = 0xFFFFFFFFFFFFFFFFull;
+        run_on(s3, m, {0x2d03FFFFu});
+        CHECK(s3.cr[2].eq == 1);
+    }
+    {
+        // andi. r5,r3,0x10 = 70650010 always records: r3=0x30 -> r5=0x10, CR0.GT.
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[3] = 0x30;
+        IrInst a = ppc_lift(ppc_decode(0x70650010u), 0);
+        CHECK(a.op == IrOp::AndImm && a.rc);
+        run_on(s, m, {0x70650010u});
+        CHECK(s.r[5] == 0x10);
+        CHECK(s.cr[0].gt == 1 && s.cr[0].eq == 0);
+        // and. r3,r3,r4 = 7c632839: result 0 -> CR0.EQ.
+        InterpState s2; s2.r[3] = 0; s2.r[4] = 0xF;
+        run_on(s2, m, {0x7c632839u});
+        CHECK(s2.r[3] == 0);
+        CHECK(s2.cr[0].eq == 1);
+    }
+    {
+        // The arm64 emitter does not model CR updates or update forms yet, so
+        // it must refuse those instructions instead of emitting wrong code.
+        std::vector<uint32_t> code;
+        std::vector<IrInst> rec = ppc_lift_block((uint32_t[]){0x7c632839u}, 1);
+        CHECK(!arm64_emit_block(rec, code));
+        code.clear();
+        std::vector<IrInst> upd = ppc_lift_block((uint32_t[]){0x84640008u}, 1);
+        CHECK(!arm64_emit_block(upd, code));
+        code.clear();
+        std::vector<IrInst> pl = ppc_lift_block((uint32_t[]){0x80640008u}, 1);
+        CHECK(!arm64_emit_block(pl, code)); // Load32 has no encoding yet
+    }
 }
 TEST_MAIN("ppc64_interp")

@@ -56,8 +56,8 @@ static void run() {
     st.r[3] = 0x11223344u;
     st.r[4] = 0x20;
     CHECK(interp_step(st, gm, store));
-    // IrOp::Store is an 8-byte store today (A5 fixes the widths), so the value
-    // occupies the last four of those bytes, big-endian.
+    // IrOp::Store is the 8-byte store (std); stw lifts to IrOp::Store32, which
+    // writes exactly four bytes, so the value occupies the last four here.
     CHECK(gm.bytes[0x34] == 0x11);
     CHECK(gm.bytes[0x35] == 0x22);
     CHECK(gm.bytes[0x36] == 0x33);

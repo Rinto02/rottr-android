@@ -63,19 +63,24 @@ instruction with fields checked against `llvm-mc`.
 
 The IR, interpreter and emitter are a toy and cannot run the game yet:
 
-- Memory is little-endian and native. PowerPC is big-endian: every load/store
-  needs a byte swap.
-- `lwz`, `lwa`, `ld` are all emitted as 8-byte loads; `lha` is not sign-extended;
-  update forms (`stwu`, `lhau`) ignore the base-register update.
-- Condition register, link register, count register, XER and carry are not
-  modelled. Conditional branches (`bc`) are not emitted. `bl`, `bclr` and `bcctr`
-  are not calls/returns with a real link register.
+- Guest memory is big-endian (`BigEndianMem`), but the **arm64 emitter** has no
+  sized memory path: it only encodes the 8-byte `ldr`/`str` and the 1/2-byte
+  forms, and refuses everything else rather than emitting wrong code.
+- The interpreter now has the right widths (`lwz` = 4 bytes zero-extended, `lwa`
+  and `lha` sign-extended, `stw` = 4 bytes), writes the base register back for
+  update forms (`lwzu`, `stwu`, `lhau`, `ldu`, ...), sets `XER.CA` for `addic`
+  and `subfc`, and sets CR fields for `cmpw/cmplw/cmpwi/cmplwi` and for every
+  instruction with the record bit (`.`). The emitter models none of that (CR,
+  carry, update): `arm64_emit_ir` returns false for such instructions.
+- Link register, count register and conditional branches are not modelled yet:
+  `bl` halts the interpreter and emits `br x30`. 32-bit results of logical
+  instructions are not zero-extended to 64 bits in the interpreter.
 - Guest `r30` maps to arm `x30` (the arm link register). The one-to-one register
   mapping must be replaced by a CPU context struct in memory.
 - Floating point and all vector instructions are not emitted. Primary opcode 59
   (single precision) is not decoded.
-- 461,151 words (15%) still decode as UNKNOWN. Biggest classes: `mtlr`, `mflr`,
-  `cmplw`, `cmpw`, `lwzx`, `stwx`, `lfd`, `stfd`, `mulli`, `addic`, `fmuls`,
+- 410,883 words (13.5%) still decode as UNKNOWN. Biggest classes: `mtlr`, `mflr`,
+  `lwzx`, `stwx`, `lfd`, `stfd`, `mulli`, `fmuls`,
   `fadds`, `fsubs`, `fmadds`, `frsp`, `fcfid`, `fsel`, `extsb`, `extsh`,
   `cntlzw`, `slw`, `subfe`, `twi`, `clrldi`, `divwu`, plus about 118,000 words
   that are VMX128 vector instructions or data inside `.text` (llvm-mc cannot
