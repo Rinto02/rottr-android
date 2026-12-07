@@ -4,6 +4,10 @@ Read `docs/AGENT_GUIDE.md` first (facts, rules, patch policy). Work top to botto
 Tick a box only when its **Done when** line is proven by output you pasted into
 the commit message or report. One task per commit, message ends with `[skip ci]`.
 
+> **2026-12-07: the project switched to ReXGlue for the recompiler and runtime.
+> Follow `docs/REXGLUE_PLAN.md` (R1-R5) first. Sections B-E below are kept for
+> reference and are no longer on the critical path.**
+
 ## Where to run things
 
 - **Use the proot Ubuntu for everything** (start it with the `linux` alias; it opens

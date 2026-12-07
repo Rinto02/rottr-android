@@ -32,3 +32,8 @@ analysis/local/
 /Rise/
 
 .gradle/
+
+# ReXGlue project output (game-derived)
+rottr-rex/
+*_manifest.toml
+generated/
