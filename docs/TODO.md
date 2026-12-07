@@ -43,9 +43,14 @@ the commit message or report. One task per commit, message ends with `[skip ci]`
   audit `decoded: 2634192  still UNKNOWN: 410883  misdecoded classes: 0`.
   Also fixed: 16-bit immediate sign extension in the decoder (`-1` decoded as
   4294967295); `lwz`/`lwa`/`stw`/`lha` widths.
-- [ ] **A6. Branches.** `b`, `bl` (sets LR), `bc` with BO/BI and CTR decrement, `bclr`,
+- [x] **A6. Branches.** `b`, `bl` (sets LR), `bc` with BO/BI and CTR decrement, `bclr`,
   `bcctr`, `mflr`, `mtlr`, `mtctr`.
   Done when: tests for a counted loop and a call/return pair pass in the interpreter.
+  Done: `ppc64_interp: 98 checks, 0 failures` — `bdnz` loop over 5 iterations
+  (`r3=5, ctr=0, steps=14`), `bl` -> callee -> `blr` (`r3=47, lr=0 after mtlr,
+  8 steps`), `beq` taken / `bne` not taken on CR0.EQ, `bctr` through CTR, and
+  `mflr`/`mtctr`. New `interp_run_mem` runs block after block from guest memory.
+  Audit: `decoded: 2709756  still UNKNOWN: 335319  misdecoded classes: 0`.
 - [ ] **A7. Replace the one-to-one register mapping** (guest r30 clobbers arm x30).
   Emitter works from `PpcContext` in memory. Done when: `arm64_exec` test results
   equal the interpreter for every test block (run in Termux or proot, both arm64).

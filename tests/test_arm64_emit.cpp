@@ -77,11 +77,19 @@ static void run() {
       CHECK(arm64_emit_ir(ir, o)); }
     CHECK(o[0] == 0xf90004a7u);
 
-    // br lr -> d61f03c0
+    // blr (bclr with BO=20) -> br x30 = d61f03c0
     o.clear();
-    { IrInst ir; ir.op = IrOp::BranchLink;
+    { IrInst ir; ir.op = IrOp::BranchReg; ir.bo = 20;
       CHECK(arm64_emit_ir(ir, o)); }
     CHECK(o[0] == 0xd61f03c0u);
+
+    // A linked/indirect branch is refused: the emitter has no guest LR.
+    o.clear();
+    { IrInst ir; ir.op = IrOp::Branch; ir.imm = 8; ir.link = true;
+      CHECK(!arm64_emit_ir(ir, o)); }
+    o.clear();
+    { IrInst ir; ir.op = IrOp::BranchReg; ir.bo = 20; ir.from_ctr = true;
+      CHECK(!arm64_emit_ir(ir, o)); }
 
     // nop -> d503201f
     o.clear();

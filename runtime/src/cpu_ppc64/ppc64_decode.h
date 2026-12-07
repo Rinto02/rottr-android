@@ -38,6 +38,8 @@ enum class PpcOp {
     Rlwinm, Rlwimi, Srawi, Sraw, Extsw,
     // branches
     B, Bc, Bclr, Bcctr,
+    // special-purpose register moves (mflr/mtlr/mtctr/mfspr/mtspr)
+    Mfspr, Mtspr,
     // floating point (A-form, primary 59/63) + FP load/store
     Fadd, Fsub, Fmul, Fdiv, Fmr, Fneg, Fabs, Fcmpu, Lfs, Stfs,
     Unknown,
@@ -55,6 +57,7 @@ struct PpcInsn {
     int rc = 0, oe = 0;
     int crf = 0;                     // target CR field (bits 6-8) of a compare
     int l = 0;                       // L bit: 1 = 64-bit operand size
+    int spr = 0;                     // special-purpose register number (LR 8, CTR 9)
 };
 
 // Decode one big-endian word (already byte-swapped to host order).

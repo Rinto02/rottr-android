@@ -105,7 +105,7 @@ uint32_t enc_br(int rn) { return 0xD61F0000u | (uint32_t(rn) << 5); }
 // Android and must not be used. Remap guest r18 to x16 (IP0).
 // Guest r31 must not map to x31: x31 is the zero register in orr/add/sub. It is
 // remapped to x17 (IP1). NOTE: guest r30 still maps to x30 (the arm link
-// register used by BranchLink); the register mapping needs a redesign.
+// register used by a returning BranchReg); the mapping needs a redesign (A7).
 inline int arm(int guest_r) {
     const int r = guest_r & 31;
     return r == 18 ? 16 : (r == 31 ? 17 : r);
@@ -202,13 +202,22 @@ bool arm64_emit_ir(const IrInst &ir, std::vector<uint32_t> &out) {
         out.push_back(enc_sxtw(rd, ra));
         return true;
     case IrOp::Branch:
+        // A plain relative b maps to a single arm64 B. bl would need the guest
+        // LR in a host register, and AA targets are absolute: both refused.
+        if (ir.link || ir.absolute)
+            return false;
         out.push_back(0x14000000u | (uint32_t((ir.imm / 4) & 0x3FFFFFF)));
         return true;
-    case IrOp::BranchLink:
-        out.push_back(enc_br(30)); // br lr
+    case IrOp::BranchReg:
+        // Only a plain bclr (blr, BO = 20) is a return. The arm64 caller keeps
+        // the guest LR in x30 until the register mapping is redesigned (A7).
+        if (ir.link || ir.from_ctr || (ir.bo & 0x1F) != 20)
+            return false;
+        out.push_back(enc_br(30)); // br x30
         return true;
     case IrOp::BranchCond:
-        return false; // not emitted yet
+    case IrOp::MovFromLr: case IrOp::MovToLr: case IrOp::MovToCtr:
+        return false; // not emitted yet (needs CR in host state / real LR)
     case IrOp::FArith: case IrOp::FUnary: case IrOp::FCompare:
     case IrOp::FLoad: case IrOp::FStore:
         return false; // FP emission deferred (needs v-register file in executor)

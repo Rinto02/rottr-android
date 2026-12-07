@@ -29,6 +29,32 @@ void set_cr_u(InterpState &st, int crf, uint64_t a, uint64_t b) {
     f.so = st.xer.so;
 }
 
+// Branch target of a b/bc: relative to this instruction, or absolute with AA.
+uint64_t branch_target(const InterpState &st, const IrInst &ir) {
+    return (ir.absolute ? 0 : st.pc) + uint64_t(ir.imm);
+}
+
+// Evaluate the BO field of a bc/bclr/bcctr. Decrements CTR when BO[2] = 0 and
+// then applies the CTR test in BO[3]. BI selects a CR bit: field BI>>2, bit
+// BI&3 (0 = LT, 1 = GT, 2 = EQ, 3 = SO).
+bool bo_taken(InterpState &st, const IrInst &ir) {
+    const int bo = ir.bo & 0x1F;
+    bool ok = true;
+    if (!(bo & 0x10)) { // 0 = test the CR bit, 1 = do not test it
+        const int bit = ir.bi & 31;
+        const CrField &f = st.cr[(bit >> 2) & 7];
+        const int pos = bit & 3;
+        const int v = pos == 0 ? f.lt : pos == 1 ? f.gt : pos == 2 ? f.eq : f.so;
+        ok = (bo & 0x08) ? (v != 0) : (v == 0);
+    }
+    if (!(bo & 0x04)) { // 0 = decrement CTR, 1 = leave it alone
+        st.ctr -= 1;
+        if (ok)
+            ok = (bo & 0x02) ? (st.ctr == 0) : (st.ctr != 0);
+    }
+    return ok;
+}
+
 // Ops whose Rc bit writes the result to a GPR (and therefore CR[crf]).
 bool int_result_op(IrOp op) {
     switch (op) {
@@ -143,9 +169,48 @@ bool interp_step(InterpState &st, GuestMemory &mem, const IrInst &ir) {
         R(ir.rd) = uint64_t(int64_t(v));
         break;
     }
-    case IrOp::Branch: st.pc = st.pc + uint64_t(ir.imm); return true;
-    case IrOp::BranchCond: /* not modelled: treat as not taken */ break;
-    case IrOp::BranchLink: st.halted = true; return true;
+    // Control flow. A branch to address 0 has nothing behind it in the
+    // reference model, so it ends the run (that is how a return with an unset
+    // LR, an unlinked main, stops instead of wrapping to address 0).
+    case IrOp::Branch: {
+        const uint64_t target = branch_target(st, ir);
+        if (ir.link)
+            st.lr = st.pc + 4;
+        st.pc = target;
+        if (st.pc == 0)
+            st.halted = true;
+        return true; // no fall-through to pc += 4
+    }
+    case IrOp::BranchCond: {
+        const bool taken = bo_taken(st, ir);
+        if (taken) {
+            const uint64_t target = branch_target(st, ir);
+            if (ir.link)
+                st.lr = st.pc + 4;
+            st.pc = target;
+            if (st.pc == 0)
+                st.halted = true;
+            return true;
+        }
+        break; // not taken: fall through to pc += 4
+    }
+    case IrOp::BranchReg: {
+        const bool taken = bo_taken(st, ir);
+        if (taken) {
+            // The low two bits of an indirect target are ignored.
+            const uint64_t target = (ir.from_ctr ? st.ctr : st.lr) & ~uint64_t(3);
+            if (ir.link)
+                st.lr = st.pc + 4;
+            st.pc = target;
+            if (st.pc == 0)
+                st.halted = true;
+            return true;
+        }
+        break;
+    }
+    case IrOp::MovFromLr: R(ir.rd) = st.lr; break;
+    case IrOp::MovToLr:   st.lr = R(ir.ra); break;
+    case IrOp::MovToCtr:  st.ctr = R(ir.ra); break;
     case IrOp::FArith: {
         double a = st.f[ir.ra & 31], b = st.f[ir.rb & 31];
         double v = ir.imm == 0 ? a + b : ir.imm == 1 ? a - b : ir.imm == 2 ? a * b : a / b;
@@ -187,14 +252,65 @@ bool interp_step(InterpState &st, GuestMemory &mem, const IrInst &ir) {
     return true;
 }
 
-void interp_run(InterpState &st, GuestMemory &mem,
-                const std::vector<IrInst> &block) {
+size_t interp_run(InterpState &st, GuestMemory &mem,
+                  const std::vector<IrInst> &block) {
+    size_t done = 0;
     for (const IrInst &ir : block) {
+        const uint64_t next = st.pc + 4; // where sequential execution goes
         if (!interp_step(st, mem, ir))
             break;
+        ++done;
         if (st.halted)
             break;
+        if (st.pc != next)
+            break; // a taken branch left the block
     }
+    return done;
+}
+
+InterpRun interp_run_mem(InterpState &st, GuestMemory &mem, uint64_t origin,
+                         uint64_t max_steps) {
+    InterpRun run;
+    // In this reference model a guest address is an offset into the flat guest
+    // image, so code is fetchable in [origin, image size).
+    const uint64_t end = uint64_t(mem.bytes.size());
+    std::vector<uint32_t> words;
+    while (run.steps < max_steps) {
+        if (!st.halted && (st.pc < origin || st.pc + 4 > end)) {
+            run.reason = "no code at pc";
+            return run;
+        }
+        if (st.halted) {
+            run.halted = true;
+            run.reason = "branch to 0";
+            return run;
+        }
+        // Lift a block at the current pc. Bounds are checked above, and the
+        // block stops by itself at the first branch or unliftable word.
+        words.clear();
+        const uint64_t room = (end - st.pc) / 4;
+        const size_t n = size_t(room < 64 ? room : 64);
+        for (size_t i = 0; i < n; ++i)
+            words.push_back(uint32_t(mem.load(st.pc + i * 4, 4)));
+        std::vector<IrInst> block = ppc_lift_block(words.data(), words.size());
+        if (block.empty()) {
+            run.reason = "undecodable";
+            return run;
+        }
+        const size_t done = interp_run(st, mem, block);
+        run.steps += done;
+        if (st.halted) {
+            run.halted = true;
+            run.reason = "branch to 0";
+            return run;
+        }
+        if (done == 0) { // nothing executed: would loop forever
+            run.reason = "unsupported instruction";
+            return run;
+        }
+    }
+    run.reason = "max_steps";
+    return run;
 }
 
 } // namespace rottr

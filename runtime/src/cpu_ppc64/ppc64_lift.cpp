@@ -91,18 +91,31 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
     case PpcOp::Extsw:
         ir.op = IrOp::Extsw; ir.rd = in.rd; ir.ra = in.ra; break; // extsw rA,rS
     case PpcOp::B:
-        if (in.lk) {
-            // bl: branch-and-link (a call). Model as a link/return so the block
-            // is executable: the return address is in LR and control returns.
-            ir.op = IrOp::BranchLink;
-        } else {
-            ir.op = IrOp::Branch; ir.imm = in.imm;
-        }
+        // b / bl: `imm` is the byte displacement, LR (bl) keeps the return.
+        ir.op = IrOp::Branch;
+        ir.imm = in.imm;
+        ir.link = in.lk != 0;
+        ir.absolute = in.aa != 0;
         break;
     case PpcOp::Bc:
-        ir.op = IrOp::BranchCond; ir.imm = in.bd; ir.bo = in.bo; ir.bi = in.bi; break;
+        ir.op = IrOp::BranchCond; ir.imm = in.bd; ir.bo = in.bo; ir.bi = in.bi;
+        ir.link = in.lk != 0; ir.absolute = in.aa != 0;
+        break;
     case PpcOp::Bclr: case PpcOp::Bcctr:
-        ir.op = IrOp::BranchLink; break;
+        ir.op = IrOp::BranchReg; ir.bo = in.bo; ir.bi = in.bi;
+        ir.link = in.lk != 0;
+        ir.from_ctr = (in.op == PpcOp::Bcctr);
+        break;
+    case PpcOp::Mfspr:
+        // Only LR is readable today; any other SPR ends the block.
+        if (in.spr == 8) { ir.op = IrOp::MovFromLr; ir.rd = in.rd; }
+        else             { ir.op = IrOp::Unknown; }
+        break;
+    case PpcOp::Mtspr:
+        if (in.spr == 8)      { ir.op = IrOp::MovToLr;  ir.ra = in.rd; }
+        else if (in.spr == 9) { ir.op = IrOp::MovToCtr; ir.ra = in.rd; }
+        else                  { ir.op = IrOp::Unknown; }
+        break;
     case PpcOp::Fadd: ir.op = IrOp::FArith; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; ir.imm = 0; break;
     case PpcOp::Fsub: ir.op = IrOp::FArith; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; ir.imm = 1; break;
     case PpcOp::Fmul: ir.op = IrOp::FArith; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; ir.imm = 2; break;
@@ -126,9 +139,15 @@ std::vector<IrInst> ppc_lift_block(const uint32_t *words, size_t count) {
         if (in.op == PpcOp::Unknown || in.op == PpcOp::Invalid)
             break; // the block ends before an instruction we cannot lift
         IrInst ir = ppc_lift(in, uint32_t(i) * 4);
+        if (ir.op == IrOp::Unknown)
+            break; // decoded, but not liftable yet (e.g. mfspr of an odd SPR)
         out.push_back(ir);
-        if (ir.op == IrOp::Branch || ir.op == IrOp::BranchLink)
-            break; // basic block ends at an unconditional branch/return
+        // A block ends where control flow is no longer sequential: at an
+        // unconditional or register-indirect branch, and also at a bc (so a
+        // caller can dispatch from the recorded pc).
+        if (ir.op == IrOp::Branch || ir.op == IrOp::BranchReg ||
+            ir.op == IrOp::BranchCond)
+            break;
     }
     return out;
 }
@@ -171,7 +190,10 @@ const char *ir_op_name(IrOp op) {
     case IrOp::Extsw: return "extsw";
     case IrOp::Branch: return "branch";
     case IrOp::BranchCond: return "branch_cond";
-    case IrOp::BranchLink: return "branch_link";
+    case IrOp::BranchReg: return "branch_reg";
+    case IrOp::MovFromLr: return "mflr";
+    case IrOp::MovToLr: return "mtlr";
+    case IrOp::MovToCtr: return "mtctr";
     case IrOp::FArith: return "f_arith";
     case IrOp::FUnary: return "f_unary";
     case IrOp::FCompare: return "f_compare";

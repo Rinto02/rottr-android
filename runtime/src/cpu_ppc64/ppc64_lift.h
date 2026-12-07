@@ -45,9 +45,15 @@ enum class IrOp {
     RotInsert, // ra = (ra & ~mask) | (rotl32(rb,sh) & mask)
     Srawi,    // rd = ra >> imm (arithmetic, 32-bit)
     Extsw,    // rd = sign-extend low 32 of ra
-    Branch,   // pc = pc + imm
-    BranchCond, // conditional branch (bo/bi/bd)
-    BranchLink, // bclr/bcctr (return)
+    // Control flow. `imm` is a byte displacement from pc, or an absolute
+    // address when `absolute` (the AA bit) is set; `link` stores pc+4 in LR.
+    Branch,     // b/bl                            (bc's unconditional siblings)
+    BranchCond, // bc: BO/BI condition, may decrement CTR
+    BranchReg,  // bclr/bcctr: target from LR or CTR
+    // Special-purpose register moves (only LR/CTR are modelled).
+    MovFromLr,  // rd = LR        (mflr)
+    MovToLr,    // LR = ra        (mtlr)
+    MovToCtr,   // CTR = ra       (mtctr)
     // floating point
     FArith,   // fd = fa <op> fb  (op in imm: 0 add,1 sub,2 mul,3 div)
     FUnary,   // fd = f(ra)      (imm: 0 mr,1 neg,2 abs)
@@ -72,6 +78,11 @@ struct IrInst {
     bool update = false;
     bool is64 = false;
     int crf = 0;
+    // Control flow: branch-and-link, absolute addressing (AA), and whether a
+    // register-indirect branch takes its target from CTR rather than LR.
+    bool link = false;
+    bool absolute = false;
+    bool from_ctr = false;
 };
 
 // Lift one decoded PPC instruction to IR.

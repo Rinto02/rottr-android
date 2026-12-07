@@ -18,7 +18,8 @@ static void run() {
     CHECK(ir[0].op == IrOp::MovImm && ir[0].rd == 3 && ir[0].imm == 1);
     CHECK(ir[1].op == IrOp::MovImm && ir[1].rd == 4 && ir[1].imm == 2);
     CHECK(ir[2].op == IrOp::Add && ir[2].rd == 3 && ir[2].ra == 3 && ir[2].rb == 4);
-    CHECK(ir[3].op == IrOp::BranchLink);
+    // blr is a register-indirect branch: bclr with BO = 20 (no CR test, no CTR).
+    CHECK(ir[3].op == IrOp::BranchReg && ir[3].bo == 20 && !ir[3].from_ctr);
 
     // A block ending in unconditional b stops early.
     std::vector<uint32_t> w2 = {0x38600001u, 0x48000008u, 0x38800002u};

@@ -41,6 +41,8 @@ struct InterpState {
     uint64_t r[32] = {};
     double f[32] = {};   // FP register file (stored as double)
     uint64_t pc = 0;
+    uint64_t lr = 0;    // link register
+    uint64_t ctr = 0;   // count register
     CrField cr[8] = {}; // condition register fields CR0..CR7 (LT/GT/EQ/SO)
     PpcXer xer = {};    // CA (carry) is modelled; SO/OV are carried, always 0 today
     bool halted = false;
@@ -49,8 +51,23 @@ struct InterpState {
 // Execute one IR instruction. Returns false on an unknown/unsupported op.
 bool interp_step(InterpState &st, GuestMemory &mem, const IrInst &ir);
 
-// Execute a lifted block. Stops at Branch/BranchLink (not taken) or halt.
-void interp_run(InterpState &st, GuestMemory &mem,
-                const std::vector<IrInst> &block);
+// Execute a lifted block. Stops when control leaves the block (pc changed by a
+// branch), when an op is unsupported, or when execution halts. Returns the
+// number of instructions executed.
+size_t interp_run(InterpState &st, GuestMemory &mem,
+                  const std::vector<IrInst> &block);
+
+// Why a run over guest memory stopped.
+struct InterpRun {
+    uint64_t steps = 0;    // instructions executed
+    bool halted = false;   // the program ended on its own (a branch to 0)
+    const char *reason = "ok"; // "max_steps", "no code at pc", "undecodable"
+};
+
+// Fetch -> lift -> execute, from st.pc until it leaves [origin, origin+size).
+// The caller maps guest code at `origin` inside `mem` (the reference model has
+// no MMU yet, so addresses are offsets into the guest image plus `origin`).
+InterpRun interp_run_mem(InterpState &st, GuestMemory &mem, uint64_t origin,
+                         uint64_t max_steps = 1000000);
 
 } // namespace rottr

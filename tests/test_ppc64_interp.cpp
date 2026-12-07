@@ -12,6 +12,12 @@ static void run_on(InterpState &st, GuestMemory &mem, std::vector<uint32_t> word
     interp_run(st, mem, ir);
 }
 
+// Lay big-endian instruction words out at guest address `origin`.
+static void place(GuestMemory &mem, uint64_t origin, std::vector<uint32_t> words) {
+    for (size_t i = 0; i < words.size(); ++i)
+        mem.store(origin + uint64_t(i) * 4, 4, words[i]);
+}
+
 static void run() {
     // li r3,1 ; li r4,2 ; add r3,r3,r4 ; blr  (same block as lifter test)
     std::vector<uint32_t> words = {
@@ -267,14 +273,114 @@ static void run() {
         // The arm64 emitter does not model CR updates or update forms yet, so
         // it must refuse those instructions instead of emitting wrong code.
         std::vector<uint32_t> code;
-        std::vector<IrInst> rec = ppc_lift_block((uint32_t[]){0x7c632839u}, 1);
+        std::vector<uint32_t> recw = {0x7c632839u};
+        std::vector<IrInst> rec = ppc_lift_block(recw.data(), recw.size());
         CHECK(!arm64_emit_block(rec, code));
         code.clear();
-        std::vector<IrInst> upd = ppc_lift_block((uint32_t[]){0x84640008u}, 1);
+        std::vector<uint32_t> updw = {0x84640008u};
+        std::vector<IrInst> upd = ppc_lift_block(updw.data(), updw.size());
         CHECK(!arm64_emit_block(upd, code));
         code.clear();
-        std::vector<IrInst> pl = ppc_lift_block((uint32_t[]){0x80640008u}, 1);
+        std::vector<uint32_t> plw = {0x80640008u};
+        std::vector<IrInst> pl = ppc_lift_block(plw.data(), plw.size());
         CHECK(!arm64_emit_block(pl, code)); // Load32 has no encoding yet
+    }
+
+    // ---- A6: branches, LR and CTR. Program words are llvm-mc encodings with
+    // hand-computed displacements; the reference runner fetches block by block
+    // from guest memory, so loops and calls really execute.
+    {
+        // li r3,0 ; li r4,5 ; mtctr r4 ; loop: addi r3,r3,1 ; bdnz loop ; blr
+        // bdnz is BO=16 (decrement CTR, branch while CTR != 0), displacement -4.
+        // Five iterations: r3 = 5, CTR = 0, steps = 3 + 5*2 + 1 = 14.
+        GuestMemory m; m.resize(0x3000);
+        place(m, 0x1000, {0x38600000u, 0x38800005u, 0x7c8903a6u,
+                          0x38630001u, 0x4200FFFCu, 0x4e800020u});
+        InterpState s; s.pc = 0x1000;
+        InterpRun r = interp_run_mem(s, m, 0x1000);
+        CHECK(r.halted);         // blr with LR = 0 ends the program
+        CHECK(s.r[3] == 5);
+        CHECK(s.ctr == 0);
+        CHECK(r.steps == 14);
+    }
+    {
+        // li r3,0 ; bl 0x2018 (LR = 0x2008) ; addi r3,r3,5 ; li r0,0 ;
+        // mtlr r0 ; blr  |  callee at 0x2018: li r3,42 ; blr
+        // r3 = 42 after the callee, 47 after the returning addi; steps = 8.
+        GuestMemory m; m.resize(0x3000);
+        place(m, 0x2000, {0x38600000u, 0x48000015u, 0x38630005u, 0x38000000u,
+                          0x7c0803a6u, 0x4e800020u, 0x3860002Au, 0x4e800020u});
+        InterpState s; s.pc = 0x2000;
+        InterpRun r = interp_run_mem(s, m, 0x2000);
+        CHECK(r.halted);
+        CHECK(s.r[3] == 47);
+        CHECK(s.lr == 0);        // mtlr r0 cleared the return address
+        CHECK(r.steps == 8);     // li, bl, li, blr, addi, li, mtlr, blr
+        // The bl really stored its return address.
+        std::vector<uint32_t> blw = {0x48000015u};
+        std::vector<IrInst> bl = ppc_lift_block(blw.data(), blw.size());
+        CHECK(bl.size() == 1 && bl[0].op == IrOp::Branch && bl[0].link);
+    }
+    {
+        // Unconditional forward b: li r3,1 ; b .+8 ; addi r3,r3,1 ; li r3,7 ;
+        // blr. The addi at 0x2808 is skipped, so r3 = 7 in 4 instructions.
+        GuestMemory m; m.resize(0x4000);
+        place(m, 0x2800, {0x38600001u, 0x48000008u, 0x38630001u,
+                          0x38600007u, 0x4e800020u});
+        InterpState s; s.pc = 0x2800;
+        InterpRun r = interp_run_mem(s, m, 0x2800);
+        CHECK(r.halted);
+        CHECK(s.r[3] == 7);
+        CHECK(r.steps == 4); // li, b, li, blr
+    }
+    {
+        // mflr r3 = 7c6802a6 reads LR; mtctr r4 = 7c8903a6 writes CTR.
+        GuestMemory m; m.resize(64);
+        InterpState s; s.lr = 0x1234;
+        run_on(s, m, {0x7c6802a6u});
+        CHECK(s.r[3] == 0x1234);
+        InterpState s2; s2.r[4] = 7;
+        run_on(s2, m, {0x7c8903a6u});
+        CHECK(s2.ctr == 7);
+    }
+    {
+        // bc on CR0: li r3,1 ; cmpwi r3,1 ; beq .+8 ; addi r3,r3,1 ; blr.
+        // beq is BO=12, BI=2 (CR0.EQ): taken, so the addi is skipped (r3 = 1),
+        // and steps = li, cmpwi, beq, blr = 4.
+        GuestMemory m; m.resize(0x4000);
+        place(m, 0x3000, {0x38600001u, 0x2C030001u, 0x41820008u,
+                          0x38630001u, 0x4e800020u});
+        InterpState s; s.pc = 0x3000;
+        InterpRun r = interp_run_mem(s, m, 0x3000);
+        CHECK(s.cr[0].eq == 1);
+        CHECK(s.r[3] == 1);
+        CHECK(r.steps == 4);
+        // bne (40820008) is not taken here, so the addi runs: r3 = 2, 5 steps.
+        GuestMemory m2; m2.resize(0x4000);
+        place(m2, 0x3000, {0x38600001u, 0x2C030001u, 0x40820008u,
+                           0x38630001u, 0x4e800020u});
+        InterpState s2; s2.pc = 0x3000;
+        InterpRun r2 = interp_run_mem(s2, m2, 0x3000);
+        CHECK(s2.r[3] == 2);
+        CHECK(r2.steps == 5);
+    }
+    {
+        // bcctr 0x4e800420 jumps through CTR: li r4,0x3010 ; mtctr r4 ; bctr
+        // lands on li r3,42 ; blr, so r3 = 42 and LR = 0 ends the program.
+        GuestMemory m; m.resize(0x4000);
+        place(m, 0x3010, {0x3860002Au, 0x4e800020u});
+        place(m, 0x3020, {0x38803010u, 0x7c8903a6u, 0x4e800420u});
+        InterpState s; s.pc = 0x3020;
+        InterpRun r = interp_run_mem(s, m, 0x3010);
+        CHECK(r.halted);
+        CHECK(s.r[3] == 42);
+        CHECK(r.steps == 5); // li, mtctr, bctr + li, blr
+        // An indirect target is still refused by the emitter (no LR/CTR there).
+        std::vector<uint32_t> cw = {0x4e800420u};
+        std::vector<IrInst> ctv = ppc_lift_block(cw.data(), cw.size());
+        CHECK(ctv.size() == 1 && ctv[0].op == IrOp::BranchReg && ctv[0].from_ctr);
+        std::vector<uint32_t> code;
+        CHECK(!arm64_emit_block(ctv, code));
     }
 }
 TEST_MAIN("ppc64_interp")

@@ -50,7 +50,9 @@ int main(int argc, char **argv) {
         code.insert(code.end(), one.begin(), one.end());
         ++ok;
         ++i;
-        if (ir.op == IrOp::Branch || ir.op == IrOp::BranchLink) break;
+        if (ir.op == IrOp::Branch || ir.op == IrOp::BranchReg ||
+            ir.op == IrOp::BranchCond)
+            break;
     }
 
     std::FILE *out = (out_path[0] == '-' && out_path[1] == 0) ? stdout : std::fopen(out_path, "wb");

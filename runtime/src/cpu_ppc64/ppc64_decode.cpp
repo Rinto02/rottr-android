@@ -213,6 +213,16 @@ PpcInsn ppc_decode(uint32_t w) {
     case 792: in.op = PpcOp::Sraw;  return in;
     case 824: in.op = PpcOp::Srawi; in.sh = uint32_t(f3); return in;
     case 986: in.op = PpcOp::Extsw; return in;
+    case 339: // mfspr: rD <- SPR
+    case 467: { // mtspr: SPR <- rS
+        // The 10-bit SPR field is split: its low 5 bits are in bits 11-15 and
+        // its high 5 bits in bits 16-20 (mflr is spr 8, mtctr is spr 9).
+        const int low5 = (w >> 16) & 0x1F, high5 = (w >> 11) & 0x1F;
+        in.spr = int((high5 << 5) | low5);
+        in.op = (xo == 339) ? PpcOp::Mfspr : PpcOp::Mtspr;
+        in.rd = f1; // rD for mfspr, rS for mtspr
+        return in;
+    }
     default: break;
     }
     in.op = PpcOp::Unknown;
@@ -280,6 +290,8 @@ const char *ppc_op_name(PpcOp op) {
     case PpcOp::Bc: return "bc";
     case PpcOp::Bclr: return "bclr";
     case PpcOp::Bcctr: return "bcctr";
+    case PpcOp::Mfspr: return "mfspr";
+    case PpcOp::Mtspr: return "mtspr";
     case PpcOp::Fadd: return "fadd";
     case PpcOp::Fsub: return "fsub";
     case PpcOp::Fmul: return "fmul";

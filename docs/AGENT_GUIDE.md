@@ -72,19 +72,24 @@ The IR, interpreter and emitter are a toy and cannot run the game yet:
   and `subfc`, and sets CR fields for `cmpw/cmplw/cmpwi/cmplwi` and for every
   instruction with the record bit (`.`). The emitter models none of that (CR,
   carry, update): `arm64_emit_ir` returns false for such instructions.
-- Link register, count register and conditional branches are not modelled yet:
-  `bl` halts the interpreter and emits `br x30`. 32-bit results of logical
-  instructions are not zero-extended to 64 bits in the interpreter.
+- The interpreter models LR and CTR (`bl` links, `bclr`/`bcctr` return through
+  them, `bc` evaluates BO/BI and decrements CTR, `mflr`/`mtlr`/`mtctr` work), and
+  `interp_run_mem` runs block after block from a guest image. The **emitter**
+  still has no guest LR/CTR/CR: it emits a plain `b` and a plain `blr` (as
+  `br x30`) and refuses link/conditional/indirect branches. 32-bit results of
+  logical instructions are not zero-extended to 64 bits in the interpreter.
+- A branch to address 0 ends a `interp_run_mem` run (so a return with an unset
+  LR stops instead of looping) — a placeholder until the loader maps the real
+  guest addresses and the Xbox kernel provides a real stack.
 - Guest `r30` maps to arm `x30` (the arm link register). The one-to-one register
   mapping must be replaced by a CPU context struct in memory.
 - Floating point and all vector instructions are not emitted. Primary opcode 59
   (single precision) is not decoded.
-- 410,883 words (13.5%) still decode as UNKNOWN. Biggest classes: `mtlr`, `mflr`,
-  `lwzx`, `stwx`, `lfd`, `stfd`, `mulli`, `fmuls`,
-  `fadds`, `fsubs`, `fmadds`, `frsp`, `fcfid`, `fsel`, `extsb`, `extsh`,
-  `cntlzw`, `slw`, `subfe`, `twi`, `clrldi`, `divwu`, plus about 118,000 words
-  that are VMX128 vector instructions or data inside `.text` (llvm-mc cannot
-  decode VMX128 correctly).
+- 335,319 words (11%) still decode as UNKNOWN. Biggest classes: `lwzx`, `stwx`,
+  `lfd`, `stfd`, `mulli`, `fmuls`, `fadds`, `fsubs`, `fmadds`, `frsp`, `fcfid`,
+  `fsel`, `extsb`, `extsh`, `cntlzw`, `slw`, `subfe`, `twi`, `clrldi`, `divwu`,
+  plus about 118,000 words that are VMX128 vector instructions or data inside
+  `.text` (llvm-mc cannot decode VMX128 correctly).
 
 ## 5. Steps to complete, in order
 
