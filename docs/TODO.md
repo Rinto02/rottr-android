@@ -6,13 +6,19 @@ the commit message or report. One task per commit, message ends with `[skip ci]`
 
 ## Where to run things
 
-- Default: native Termux (`tools/build_host.sh`).
-- If something fails or is missing in Termux, run it in the proot Ubuntu: start it
-  with the `linux` alias (opens in the Download directory). Inside it:
-  `apt update && apt install -y git cmake clang llvm python3 default-jre-headless`.
-  It is arm64 Ubuntu, so the arm64 tests still run natively. No Vulkan/DXVK there.
+- **Use the proot Ubuntu for everything** (start it with the `linux` alias; it opens
+  in the Download directory). Termux native lacks the tools; do not fight it.
+- One-time install inside it:
+  `apt update && apt install -y git cmake g++ clang llvm make python3 ninja-build default-jre-headless`
+  (`llvm` provides `llvm-mc`, which the decode audit needs.)
+- Keep the repo clone and the build folder in the proot home (`~`), NOT under
+  Download/shared storage: executables cannot run from there. Build with
+  `cmake -S . -B ~/build && cmake --build ~/build -j2 && ctest --test-dir ~/build`
+  (`-j2` or lower to avoid out-of-memory kills).
+- It is arm64 Ubuntu, so the arm64 tests run natively. No Vulkan/DXVK there; the
+  graphics proof (E1) must come from the phone app log.
 - Game folder: `export ROTTR_GAME_DIR=<path the user gave you>`; decrypted file:
-  `export XEX=<path>/decrypted_default.xex`. Same paths in Termux and proot.
+  `export XEX=<path>/decrypted_default.xex`. Reading game files from Download is fine.
 - Never commit game files, keys or TU data. Run `git status` before each commit.
 
 ## A. Foundation (nothing boots until this is right)
