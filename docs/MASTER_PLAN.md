@@ -11,31 +11,34 @@ it natively on an Android phone, with graphics through DXVK. "Boots" means:
 reaches the original entry point, then the engine/menu, then gameplay. Each
 boot attempt reveals the next real blocker.
 
-### Current status (M0 + M1 complete)
+### Current status (2026-12-07)
 
-M0 (decrypt) and M1 (load + import binding) are done: `decrypted_default.xex`
-exists (body entropy 7.997 -> 6.626), its import table deobfuscates to 2045
-functions (`tools/xex_analyze.py decrypted_default.xex --decrypted`), and the
-loader maps the image and binds imports with an UNIMPL log. The full
-PPC64 static-recompilation spine is built and host-tested (11/11), independent
-of further game code:
+**Done and proven on the host:** M0 decrypt, M1 load + import binding, and the
+CPU spine: decoder (audited against `llvm-mc` over the whole real `.text`: 0
+misdecoded), lifter, reference interpreter, and an arm64 emitter that keeps all
+guest state in `PpcContext` memory (A7). The emitter matches the interpreter on
+5008 blocks in the Unicorn arm64 emulator (`tools/arm64_unicorn_check.py`).
 
 ```
 PPC64 words -> ppc64_decode -> ppc64_lift (IR) -> arm64_emit -> AArch64
                     |                              |
-                    +-> ppc64_interp (reference) <-+-> arm64_exec (runs on-device)
+                    +-> ppc64_interp (reference) <-+-> arm64_exec (aarch64 only)
 ```
 
-- `ppc64_decode`: integer subset, validated against `llvm-mc` ground truth.
-- `ppc64_lift`: PPC64 -> IR, basic blocks, rlwinm/extsw/srawi/sized mem.
-- `ppc64_interp`: reference interpreter over IR + guest memory.
-- `arm64_emit`: byte-exact AArch64, every encoding checked vs `llvm-mc`.
-- `arm64_exec`: runs emitted code in an mmap'd page on this aarch64 phone and
-  matches the interpreter.
-- `rottr_ppc2arm`: CLI (raw PPC64 block -> AArch64) for CI/Ghidra.
-- `tools/ghidra/ghidra_lift.py`: Ghidra headless function dump.
+Emitted block ABI: `void block(PpcContext *x0, uint8_t *membase x1)`, ends in
+`ret`, `ctx->pc` = next guest pc. No bounds check on guest memory yet.
 
-M0 (decrypt) is the only blocker to real game code.
+**Not done (the game cannot boot yet):**
+- 260,357 of 3,045,075 `.text` words still decode as UNKNOWN: ~150k VMX128
+  vector words, ~33k data/zero words, ~110k scalar words (FP `lfd stfd fsubs
+  fmadds frsp fcfid fsel lfsx stfsx fctiwz`, `clrldi dcbt andc mtmsrd mulld divw`...).
+- No function discovery (`.pdata`), no boot runner, no run of real game code.
+- Xbox OS layer: import binding only; kernel functions are not implemented.
+- Graphics (DXVK d3d9), file system/TU3 mount, audio, input: skeletons only.
+- There is no VMX128 decoder (an earlier placeholder matched no real word; removed).
+- arm64 execution of the emitter has been verified in an emulator, not yet on the phone.
+
+See [TODO.md](TODO.md) for the ordered list.
 
 Milestones (proof required):
 
@@ -97,8 +100,7 @@ Vulkan. (LTCG shaders are still DXBC; DXVK handles them. No D3D11 path.)
 
 ## 5. CI (GitHub Actions)
 
-Heavy analysis, Ghidra headless lifting, and the arm64 compile run in CI, not
-on the phone. Cache the Ghidra project, the decrypted XEX, lifted IR, and
+The APK build and host tests run in CI (the repository uses the normal SHA-1 object format). Heavy analysis runs on the phone in proot or in CI. Cache the Ghidra project, the decrypted XEX, lifted IR, and
 compiled objects between runs keyed by the XEX hash. One build at a time.
 
 ## 6. Working loop

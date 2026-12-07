@@ -70,17 +70,29 @@ the commit message or report. One task per commit, message ends with `[skip ci]`
 ## B. Cover the instructions the game really uses
 
 Use `tools/decode_audit.py` output (UNKNOWN list) as the work list, most frequent first.
+Audit now (verified 2026-12-07): `decoded: 2784718  still UNKNOWN: 260357  misdecoded classes: 0`.
+UNKNOWN breakdown: VMX128 (primary 4/5/6) ~149.7k; zero/data words ~32k;
+scalar ~110k (lfd 13.4k, fsubs 11k, stfd 8.5k, fmadds 6.8k, frsp 6.4k, fcfid 5.3k,
+fsel 3.5k, lfsx 1.8k, fctiwz 1.5k, clrldi 1.4k, dcbt 1.3k, stfsx 1.1k, andc 0.9k,
+mtmsrd 0.9k, fctidz 0.8k, lhzx 0.8k, mulld 0.7k, divw 0.7k, fsqrts, rldicr, stfsu, addze).
 
-- [ ] **B1.** Integer: `mflr mtlr cmplw cmpw lwzx stwx lbzx stbx mulli addic subfe
-  subfic extsb extsh cntlzw slw srw clrldi divwu twi lwzu`. Done when: each decoded,
-  lifted, interpreted, tested, audit 0 misdecoded.
-- [ ] **B2.** Floating point: `lfd stfd lfsx stfsx fmuls fadds fsubs fdivs fmadds
-  fmsubs frsp fcfid fctiwz fsel` and primary-59 single precision.
-  Done when: tests compare against values computed in C with the same rounding.
-- [ ] **B3.** VMX128 vector instructions: write a decoder from the Xenon VMX128
-  encoding (llvm-mc cannot decode them). Done when: opcode histogram of `.text`
-  has no VMX128 word left as UNKNOWN.
+- [x] **B1.** Integer: done by the agent (lwzx stwx lbzx stbx mulli subfic twi cntlzw
+  slw srw extsb extsh divwu subfe in decode/lift/interp; audit 0 misdecoded).
+  Remaining integer gaps from the list above: `clrldi/rldicr` (64-bit rotates),
+  `andc`, `mulld`, `divw`, `lhzx`, `addze`, `dcbt`, `mtmsrd`.
+  Done when each is decoded, lifted, interpreted, hand-value tested, audit 0.
+- [ ] **B2.** Floating point. Partly done (fmuls fadds fcmpu fmr lfs stfs decode).
+  Still UNKNOWN: `lfd stfd fsubs fmadds fmsubs fnmsubs frsp fcfid fctiwz fctidz fsel
+  fsqrts lfsx stfsx stfsu`. Done when tests compare against values computed in C
+  with the same rounding.
+- [ ] **B3.** VMX128: write a decoder from the Xenon VMX128 encoding (llvm-mc cannot
+  decode them). The earlier placeholder matched no real word and was removed. Done when the opcode histogram of `.text` has no VMX128 word
+  left as UNKNOWN. This is the biggest block (~150k words).
 - [ ] **B4.** Re-run the audit. Done when: UNKNOWN words in `.text` are only data.
+- [ ] **B5. Emit more from the arm64 emitter:** FP ops (`PpcContext.f[]` is in
+  memory), 64-bit rotates, divides, and vector ops once decoded. Every change must
+  keep `arm64_unicorn_check.py` at 0 differences. Add a bounds/guard-page strategy
+  for guest memory (reserve 4 GiB, `membase + addr`).
 
 ## C. Function discovery and loading
 
@@ -123,6 +135,15 @@ Use `tools/decode_audit.py` output (UNKNOWN list) as the work list, most frequen
   Done when: each has a phone log line proving first use.
 - [ ] **E4.** First frame drawn by the game, then main menu, then touch input.
   Done when: screenshot or log proof for each; report which patches were active.
+
+## What is left, in order (honest summary)
+
+1. Phone check of A7: `ctest` in proot must show `arm64_exec ... identical to the interpreter`.
+2. B2/B3/B4: finish decoding (FP, VMX128).
+3. C1-C4: function table, imports, loader, import binding with UNIMPL log.
+4. D1-D2: boot runner on the interpreter; implement kernel functions as the boot hits them.
+5. D4: run recompiled arm64 blocks instead of interpreting.
+6. E1-E4: DXVK device, TU3 files, audio/input, first frame, menu.
 
 ## Report format (every task)
 

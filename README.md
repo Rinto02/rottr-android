@@ -75,7 +75,13 @@ it into guest memory, and reports the result on screen and in logcat. It does
 **not** execute the game: the 360 kernel, D3D9/DXVK and the recompiled code are
 not implemented yet (`docs/TODO.md`, sections C-E).
 
-### Termux note (local host build)
+### Where to build
+
+Use the proot Ubuntu (`apt install git cmake g++ clang llvm python3 ninja-build`),
+clone into the proot home, build outside shared storage. Progress and open work:
+`docs/TODO.md`. The game does not boot yet.
+
+### Termux note (local host build, optional)
 
 On this device the `clang` symlink resolves its install prefix to `/bin`, which
 breaks resource-dir/sysroot detection, and the sdcardfs-backed repo cannot hold

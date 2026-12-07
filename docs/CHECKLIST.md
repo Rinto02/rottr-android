@@ -23,13 +23,15 @@ MASTER_PLAN section 6). Do not check a box because the code compiles.
       (test_xex_image zero-fill checks).
 
 ## M2 - Entry (PPC64 static recompiler)
-- [ ] Ghidra headless (CI) discovers functions in the decrypted XEX.
+- [ ] Function discovery from `.pdata` (TODO C1). Ghidra CI path exists but is not needed.
+- [ ] VMX128 decoder (~150k words UNKNOWN; TODO B3).
+- [ ] Boot runner executes real game code from the entry (TODO D1).
 - [x] PPC64 decoder (`ppc64_decode`) validated against llvm-mc ground truth.
 - [x] PPC64 -> IR lifter (`ppc64_lift`) with basic-block support.
 - [x] PPC64 reference interpreter (`ppc64_interp`) over IR + guest memory.
-- [x] arm64 emitter (`arm64_emit`) byte-exact vs llvm-mc ground truth.
+- [x] arm64 emitter (`arm64_emit`): guest state in `PpcContext` memory (A7); every emitted word disassembles with llvm-mc and behaviour equals the interpreter on 5008 blocks (Unicorn).
 - [x] End-to-end PPC64 -> IR -> (interpret + arm64) cross-check test.
-- [x] In-memory arm64 executor runs emitted code on-device, matches interpreter.
+- [x] In-memory arm64 executor (`arm64_exec`) written. Run natively on the phone: agent reported its earlier A7 version passing; re-run after the merge (`ctest` in proot) - NOT yet confirmed for the merged emitter.
 - [x] Sized loads/stores (byte/half) in decoder, lifter, interpreter, emitter.
 - [x] `rottr_ppc2arm` CLI: raw PPC64 block -> AArch64 (used by CI/Ghidra).
 - [x] Ghidra headless lift script (`tools/ghidra/ghidra_lift.py`).
@@ -49,7 +51,8 @@ MASTER_PLAN section 6). Do not check a box because the code compiles.
 
 ## FPU (M2 support)
 - [x] fadd/fsub/fmul/fdiv/fmr/fneg/fabs/fcmpu/lfs/stfs: decode+lift+interpret.
-- [ ] arm64 FP emission (needs v-register file in executor).
+- [ ] arm64 FP emission (FP IR is refused by the emitter; `PpcContext.f[]` is in memory so it can be added).
+- [ ] FP decode gaps: lfd stfd fsubs fmadds frsp fcfid fsel lfsx stfsx fctiwz (~110k words).
 
 ## M4 - Frame
 - [ ] The game itself presents a frame (BOOT_OK from the game's Present).

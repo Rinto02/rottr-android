@@ -147,8 +147,6 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
     case PpcOp::Fneg: ir.op = IrOp::FUnary; ir.rd = in.rd; ir.ra = in.rb; ir.imm = 1; break;
     case PpcOp::Fabs: ir.op = IrOp::FUnary; ir.rd = in.rd; ir.ra = in.rb; ir.imm = 2; break;
     case PpcOp::Fcmpu: ir.op = IrOp::FCompare; ir.ra = in.ra; ir.rb = in.rb; break;
-    // VMX128 vector instructions: end block (unliftable without llvm-mc)
-    case PpcOp::VMX128: ir.op = IrOp::Unknown; break;
     case PpcOp::Lfs:  ir.op = IrOp::FLoad;  ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::Stfs: ir.op = IrOp::FStore; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
     // Indexed FP loads/stores (X-form): EA = ra + rb
@@ -247,7 +245,6 @@ const char *ir_op_name(IrOp op) {
     case IrOp::FLoad: return "f_load";
     case IrOp::FStore: return "f_store";
     case IrOp::FLoadX: return "f_loadx";
-    case IrOp::VMX128: return "vmx128";
     case IrOp::StoreFX: return "f_storex";
     case IrOp::FArithSP: return "f_arith_sp";
     case IrOp::Unknown: return "unknown";

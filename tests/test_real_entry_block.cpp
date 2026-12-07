@@ -2,6 +2,8 @@
 // available (no game bytes are stored in the repo). Set XEX to the decrypted
 // default.xex, or ROTTR_GAME_DIR to the game folder; otherwise it skips.
 #include "cpu_ppc64/arm64_emit.h"
+#include "cpu_ppc64/arm64_exec.h"
+#include "cpu_ppc64/ppc64_interp.h"
 #include "cpu_ppc64/ppc64_decode.h"
 #include "cpu_ppc64/ppc64_lift.h"
 #include "loader/xex_image.h"
@@ -70,7 +72,23 @@ static void run() {
     std::vector<uint32_t> code;
     CHECK(arm64_emit_block(ir, code));
     CHECK(code.size() >= 3);
-    CHECK(code.front() == 0xaa0003fcu); // mov x28, x0 (PpcContext pointer)
+    CHECK((code.front() & 0xFFC003E0u) == 0xF9400000u); // ldr x9,[x0,#guest reg]
     CHECK(code.back() == 0xd65f03c0u);  // ret
+
+    // On an aarch64 host run the real entry block natively and compare it with
+    // the interpreter (registers start at 0, so memory operands stay in range).
+    if (arm64_exec_supported()) {
+        InterpState st;
+        GuestMemory gm;
+        gm.bytes = guest;
+        interp_run(st, gm, ir);
+        PpcContext ctx;
+        std::vector<uint8_t> mem = guest;
+        CHECK(arm64_execute(code, ctx, mem.data()));
+        bool same = ctx.pc == st.pc && ctx.lr == st.lr && ctx.ctr == st.ctr && mem == gm.bytes;
+        for (int i = 0; i < 32; ++i)
+            same = same && ctx.r[i] == st.r[i];
+        CHECK(same);
+    }
 }
 TEST_MAIN("real_entry_block")

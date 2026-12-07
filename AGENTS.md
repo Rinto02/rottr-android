@@ -34,3 +34,12 @@ Android port of Rise of the Tomb Raider via recompilation. Experimental; not yet
   `apksigner` with a debug keystore.
 - Game files in this checkout: `default.xex`, `decrypted_default.xex` and `Rise/`
   are present locally for testing and are all git-ignored. Never commit them.
+- Object format: this repository is **SHA-1** (the normal git format). Do not set
+  `init.defaultObjectFormat sha256`. Old SHA-256 copy: `Rinto02/rottr-android-old`
+  (to be deleted; everything in it is already merged here).
+- Emitter ABI (A7): `void block(PpcContext *x0, uint8_t *membase x1)`, scratch
+  x9-x15, ends in `ret`, `ctx->pc` = next guest pc. Check it without a phone:
+  `pip install unicorn`, build `rottr_emit_vectors`, then
+  `python3 tools/arm64_unicorn_check.py ~/build-host/rottr_emit_vectors 5000`.
+  Any change to `arm64_emit.cpp` must keep that at 0 differences.
+- There is no VMX128 decoder yet (an empty placeholder was removed); see TODO B3.
