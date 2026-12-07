@@ -1,0 +1,108 @@
+# ReXGlue codegen in GitHub Actions (copy to .github/workflows/ of your PRIVATE repo).
+#
+# What it does: builds the `rexglue` tool, runs `rexglue init` + `rexglue codegen`
+# on assets/default.xex, then commits the generated C++ (rottr/generated/...)
+# back to the repo and also uploads it as an artifact.
+#
+# Needs in the PRIVATE repo: assets/default.xex  (your own game file; NEVER put it
+# in a public repo). Run it from the Actions tab: "ReXGlue codegen" -> Run workflow.
+name: ReXGlue codegen
+
+on:
+  workflow_dispatch:
+    inputs:
+      sdk_ref:
+        description: "rexglue-sdk commit or tag"
+        default: "0834472"
+      xex_path:
+        description: "XEX inside this repo"
+        default: "assets/default.xex"
+
+permissions:
+  contents: write
+
+jobs:
+  codegen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++-13 libstdc++-13-dev \
+            libgtk-3-dev libx11-xcb-dev libxss-dev libwayland-dev libwayland-bin \
+            wayland-protocols libxkbcommon-dev libdecor-0-dev libasound2-dev \
+            libpulse-dev libpipewire-0.3-dev lsb-release wget gnupg
+          wget -q https://apt.llvm.org/llvm.sh && chmod +x llvm.sh
+          sudo ./llvm.sh 20
+          sudo apt-get install -y lld-20
+          sudo update-alternatives --install /usr/bin/clang clang /usr/bin/clang-20 100
+          sudo update-alternatives --install /usr/bin/clang++ clang++ /usr/bin/clang++-20 100
+          clang --version
+
+      - name: Get rexglue-sdk
+        run: |
+          git clone https://github.com/rexglue/rexglue-sdk.git "$RUNNER_TEMP/sdk"
+          cd "$RUNNER_TEMP/sdk"
+          git checkout "${{ inputs.sdk_ref }}"
+          git submodule update --init --recursive --depth 1 --jobs 4
+          git rev-parse HEAD
+
+      - name: Cache the built tool
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/sdk/out
+          key: rexglue-tool-${{ inputs.sdk_ref }}-${{ runner.os }}
+
+      - name: Build the rexglue tool
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cd "$RUNNER_TEMP/sdk"
+          cmake --preset linux-amd64
+          cmake --build out/build/linux-amd64 --config Release --target rexglue -j "$(nproc)"
+
+      - name: Find the tool
+        run: |
+          T=$(find "$RUNNER_TEMP/sdk/out" -type f -name rexglue -perm -u+x | head -1)
+          test -n "$T" || { echo "rexglue binary not found"; exit 1; }
+          echo "REXGLUE=$T" >> "$GITHUB_ENV"
+          "$T" --version
+
+      - name: rexglue init
+        run: |
+          test -f "${{ inputs.xex_path }}" || { echo "missing ${{ inputs.xex_path }}"; exit 1; }
+          mkdir -p rottr
+          "$REXGLUE" --log-file rottr/init.log init --project-name rottr \
+            --xex-path "$PWD/${{ inputs.xex_path }}" --project-root "$PWD/rottr"
+          ls -la rottr
+
+      - name: rexglue codegen
+        run: |
+          cd rottr
+          "$REXGLUE" --log-file codegen.log codegen rottr_manifest.toml \
+            --max_file_size_bytes 4194304
+          echo "files: $(find generated -type f | wc -l)"
+          du -sh generated
+          find generated -type f -size +90M -print -exec false {} + \
+            || { echo "a generated file is over GitHub's 100 MB limit"; exit 1; }
+
+      - name: Upload log and output as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rottr-rexglue-output
+          path: |
+            rottr/*.log
+            rottr/generated
+          retention-days: 7
+
+      - name: Commit generated code to this private repo
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add rottr
+          git commit -m "rexglue codegen for ROTTR (sdk ${{ inputs.sdk_ref }}) [skip ci]" || echo "nothing to commit"
+          git push
