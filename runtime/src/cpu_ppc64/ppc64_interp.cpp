@@ -64,6 +64,9 @@ bool int_result_op(IrOp op) {
     case IrOp::OrImm: case IrOp::XorImm: case IrOp::Load: case IrOp::Load8:
     case IrOp::Load16: case IrOp::Load16S: case IrOp::Load32: case IrOp::Load32S:
     case IrOp::RotMask: case IrOp::RotInsert: case IrOp::Srawi: case IrOp::Extsw:
+    case IrOp::ExtSb: case IrOp::ExtSh: case IrOp::ClzW: case IrOp::ShlW:
+    case IrOp::ShrW: case IrOp::DivU: case IrOp::MulImm: case IrOp::SubFromImm:
+    case IrOp::SubfeCarry:
     case IrOp::AddCarry: case IrOp::SubfcCarry:
         return true;
     default:
@@ -86,6 +89,18 @@ bool interp_step(InterpState &st, GuestMemory &mem, const IrInst &ir) {
     case IrOp::SubFrom: R(ir.rd) = R(ir.rb) - R(ir.ra); break;
     case IrOp::Neg: R(ir.rd) = uint64_t(-int64_t(R(ir.ra))); break;
     case IrOp::Mul: R(ir.rd) = R(ir.ra) * R(ir.rb); break;
+    case IrOp::MulImm: {
+        uint32_t a = uint32_t(R(ir.ra));
+        uint32_t imm = uint32_t(uint64_t(ir.imm));
+        R(ir.rd) = uint64_t(a * imm);
+        break;
+    }
+    case IrOp::SubFromImm: {
+        uint32_t a = uint32_t(R(ir.ra));
+        uint32_t imm = uint32_t(uint64_t(ir.imm));
+        R(ir.rd) = uint64_t(imm - a);
+        break;
+    }
     case IrOp::And: R(ir.rd) = R(ir.ra) & R(ir.rb); break;
     case IrOp::Or:  R(ir.rd) = R(ir.ra) | R(ir.rb); break;
     case IrOp::Xor: R(ir.rd) = R(ir.ra) ^ R(ir.rb); break;
@@ -107,6 +122,11 @@ bool interp_step(InterpState &st, GuestMemory &mem, const IrInst &ir) {
     case IrOp::Store8:  { uint64_t a = ea(); mem.store(a, 1, R(ir.rd)); if (ir.update && ir.ra) R(ir.ra) = a; break; }
     case IrOp::Store16: { uint64_t a = ea(); mem.store(a, 2, R(ir.rd)); if (ir.update && ir.ra) R(ir.ra) = a; break; }
     case IrOp::Store32: { uint64_t a = ea(); mem.store(a, 4, R(ir.rd)); if (ir.update && ir.ra) R(ir.ra) = a; break; }
+    // Indexed loads/stores: EA = ra + rb, no immediate
+    case IrOp::Load32X:  { uint64_t a = R(ir.ra) + R(ir.rb); R(ir.rd) = mem.load(a, 4); break; }
+    case IrOp::Store32X: { uint64_t a = R(ir.ra) + R(ir.rb); mem.store(a, 4, R(ir.rd)); break; }
+    case IrOp::Load8X:   { uint64_t a = R(ir.ra) + R(ir.rb); R(ir.rd) = mem.load(a, 1); break; }
+    case IrOp::Store8X:  { uint64_t a = R(ir.ra) + R(ir.rb); mem.store(a, 1, R(ir.rd)); break; }
     case IrOp::CmpImm:
         set_cr(st, ir.crf, signed_operand(R(ir.ra), ir.is64), ir.imm);
         break;
@@ -132,6 +152,14 @@ bool interp_step(InterpState &st, GuestMemory &mem, const IrInst &ir) {
         uint64_t a = R(ir.ra), b = R(ir.rb);
         st.xer.ca = (b >= a) ? 1 : 0;
         R(ir.rd) = b + ~a + 1;
+        break;
+    }
+    case IrOp::SubfeCarry: { // subfe: rd = rb - ra + CA - 1 (32-bit subtract from extended)
+        uint64_t a = R(ir.ra), b = R(ir.rb);
+        uint64_t ca = st.xer.ca;
+        uint64_t result = b + (~a + 1) + ca - 1;
+        st.xer.ca = (result < b) ? 1 : 0; // approximate carry
+        R(ir.rd) = result;
         break;
     }
     case IrOp::RotMask: {
@@ -167,6 +195,40 @@ bool interp_step(InterpState &st, GuestMemory &mem, const IrInst &ir) {
     case IrOp::Extsw: {
         int32_t v = int32_t(uint32_t(R(ir.ra)));
         R(ir.rd) = uint64_t(int64_t(v));
+        break;
+    }
+    case IrOp::ExtSb: {
+        int8_t v = int8_t(uint8_t(R(ir.ra)));
+        R(ir.rd) = uint64_t(int64_t(v));
+        break;
+    }
+    case IrOp::ExtSh: {
+        int16_t v = int16_t(uint16_t(R(ir.ra)));
+        R(ir.rd) = uint64_t(int64_t(v));
+        break;
+    }
+    case IrOp::ClzW: {
+        uint32_t v = uint32_t(R(ir.ra));
+        int nz = (v == 0) ? 32 : __builtin_clz(v);
+        R(ir.rd) = uint64_t(nz);
+        break;
+    }
+    case IrOp::ShlW: {
+        uint32_t v = uint32_t(R(ir.ra));
+        uint32_t sh = uint32_t(R(ir.rb)) & 31;
+        R(ir.rd) = uint64_t(v << sh);
+        break;
+    }
+    case IrOp::ShrW: {
+        uint32_t v = uint32_t(R(ir.ra));
+        uint32_t sh = uint32_t(R(ir.rb)) & 31;
+        R(ir.rd) = uint64_t(v >> sh);
+        break;
+    }
+    case IrOp::DivU: {
+        uint32_t a = uint32_t(R(ir.ra));
+        uint32_t b = uint32_t(R(ir.rb));
+        R(ir.rd) = (b == 0) ? 0xFFFFFFFFu : uint64_t(a / b);
         break;
     }
     // Control flow. A branch to address 0 has nothing behind it in the
@@ -240,6 +302,29 @@ bool interp_step(InterpState &st, GuestMemory &mem, const IrInst &ir) {
         uint32_t bits;
         __builtin_memcpy(&bits, &fv, 4);
         mem.store(R(ir.ra) + uint64_t(ir.imm), 4, bits);
+        break;
+    }
+    // Indexed FP loads/stores: EA = ra + rb
+    case IrOp::FLoadX: {
+        uint32_t bits = uint32_t(mem.load(R(ir.ra) + R(ir.rb), 4));
+        float fv;
+        static_assert(sizeof(fv) == sizeof(bits), "float32");
+        __builtin_memcpy(&fv, &bits, 4);
+        st.f[ir.rd & 31] = double(fv);
+        break;
+    }
+    case IrOp::StoreFX: {
+        float fv = float(st.f[ir.rd & 31]);
+        uint32_t bits;
+        __builtin_memcpy(&bits, &fv, 4);
+        mem.store(R(ir.ra) + R(ir.rb), 4, bits);
+        break;
+    }
+    // Single-precision arithmetic (primary 59)
+    case IrOp::FArithSP: {
+        double a = st.f[ir.ra & 31], b = st.f[ir.rb & 31];
+        double v = ir.imm == 0 ? a + b : ir.imm == 1 ? a - b : ir.imm == 2 ? a * b : a / b;
+        st.f[ir.rd & 31] = v;
         break;
     }
     case IrOp::Unknown: return false;

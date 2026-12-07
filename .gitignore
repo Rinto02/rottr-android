@@ -31,3 +31,4 @@ analysis/local/
 # The extracted game folder itself (copyrighted data, never tracked)
 /Rise/
 
+.gradle/

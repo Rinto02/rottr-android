@@ -65,6 +65,11 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
     case PpcOp::Stbu: mem(IrOp::Store8, true); break;
     case PpcOp::Sth:  mem(IrOp::Store16, false); break;
     case PpcOp::Sthu: mem(IrOp::Store16, true); break;
+    // Indexed loads/stores (X-form): EA = ra + rb
+    case PpcOp::Lwzx: ir.op = IrOp::Load32X; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::Stwx: ir.op = IrOp::Store32X; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::Lbzx: ir.op = IrOp::Load8X; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::Stbx: ir.op = IrOp::Store8X; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
     case PpcOp::Cmpi:  ir.op = IrOp::CmpImm;  ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::Cmpl:  ir.op = IrOp::CmpImmU; ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::Cmpw: case PpcOp::Cmpd:
@@ -79,6 +84,8 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
         ir.rc = true; break;
     case PpcOp::Subfc: // rD = ~rA + rB + 1, sets XER.CA
         ir.op = IrOp::SubfcCarry; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::Subfe: // rD = rB - rA + CA - 1 (subtract from extended)
+        ir.op = IrOp::SubfeCarry; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
     case PpcOp::Rlwinm:
         ir.op = IrOp::RotMask; ir.rd = in.rd; ir.ra = in.ra;
         ir.sh = in.sh; ir.mb = in.mb; ir.me = in.me; break;
@@ -90,6 +97,16 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
         ir.op = IrOp::Srawi; ir.rd = in.rd; ir.ra = in.ra; ir.sh = in.sh; break;
     case PpcOp::Extsw:
         ir.op = IrOp::Extsw; ir.rd = in.rd; ir.ra = in.ra; break; // extsw rA,rS
+    case PpcOp::Extsb:
+        ir.op = IrOp::ExtSb; ir.rd = in.rd; ir.ra = in.ra; break; // extsb rA,rS
+    case PpcOp::Extsh:
+        ir.op = IrOp::ExtSh; ir.rd = in.rd; ir.ra = in.ra; break; // extsh rA,rS
+    case PpcOp::Cntlzw:
+        ir.op = IrOp::ClzW; ir.rd = in.rd; ir.ra = in.ra; break; // cntlzw rA,rS
+    case PpcOp::Slw:
+        ir.op = IrOp::ShlW; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break; // slw rA,rS,rB
+    case PpcOp::Srw:
+        ir.op = IrOp::ShrW; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break; // srw rA,rS,rB
     case PpcOp::B:
         // b / bl: `imm` is the byte displacement, LR (bl) keeps the return.
         ir.op = IrOp::Branch;
@@ -116,6 +133,12 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
         else if (in.spr == 9) { ir.op = IrOp::MovToCtr; ir.ra = in.rd; }
         else                  { ir.op = IrOp::Unknown; }
         break;
+    case PpcOp::Mulli: // rD = rA * SIMM (32-bit multiply low)
+        ir.op = IrOp::MulImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Subfic: // rD = SIMM - rA (32-bit subtract from immediate)
+        ir.op = IrOp::SubFromImm; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    case PpcOp::Divwu: // rD = rA / rB (32-bit unsigned divide)
+        ir.op = IrOp::DivU; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
     case PpcOp::Fadd: ir.op = IrOp::FArith; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; ir.imm = 0; break;
     case PpcOp::Fsub: ir.op = IrOp::FArith; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; ir.imm = 1; break;
     case PpcOp::Fmul: ir.op = IrOp::FArith; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; ir.imm = 2; break;
@@ -124,8 +147,18 @@ IrInst ppc_lift(const PpcInsn &in, uint32_t pc) {
     case PpcOp::Fneg: ir.op = IrOp::FUnary; ir.rd = in.rd; ir.ra = in.rb; ir.imm = 1; break;
     case PpcOp::Fabs: ir.op = IrOp::FUnary; ir.rd = in.rd; ir.ra = in.rb; ir.imm = 2; break;
     case PpcOp::Fcmpu: ir.op = IrOp::FCompare; ir.ra = in.ra; ir.rb = in.rb; break;
+    // VMX128 vector instructions: end block (unliftable without llvm-mc)
+    case PpcOp::VMX128: ir.op = IrOp::Unknown; break;
     case PpcOp::Lfs:  ir.op = IrOp::FLoad;  ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
     case PpcOp::Stfs: ir.op = IrOp::FStore; ir.rd = in.rd; ir.ra = in.ra; ir.imm = in.imm; break;
+    // Indexed FP loads/stores (X-form): EA = ra + rb
+    case PpcOp::Lfsx: ir.op = IrOp::FLoadX; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
+    case PpcOp::Stfsx: ir.op = IrOp::StoreFX; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; break;
+    // Single-precision arithmetic (primary 59)
+    case PpcOp::Fadds: ir.op = IrOp::FArithSP; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; ir.imm = 0; break;
+    case PpcOp::Fmuls: ir.op = IrOp::FArithSP; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; ir.imm = 1; break;
+    case PpcOp::Fdivs: ir.op = IrOp::FArithSP; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; ir.imm = 2; break;
+    case PpcOp::Fmadds: ir.op = IrOp::FArithSP; ir.rd = in.rd; ir.ra = in.ra; ir.rb = in.rb; ir.imm = 3; break;
     default:
         ir.op = IrOp::Unknown; break;
     }
@@ -189,6 +222,19 @@ const char *ir_op_name(IrOp op) {
     case IrOp::RotInsert: return "rotinsert";
     case IrOp::Srawi: return "srawi";
     case IrOp::Extsw: return "extsw";
+    case IrOp::ExtSb: return "extsb";
+    case IrOp::ExtSh: return "extsh";
+    case IrOp::ClzW: return "cntlzw";
+    case IrOp::ShlW: return "slw";
+    case IrOp::ShrW: return "srw";
+    case IrOp::DivU: return "divwu";
+    case IrOp::MulImm: return "mulli";
+    case IrOp::SubFromImm: return "subfic";
+    case IrOp::SubfeCarry: return "subfe";
+    case IrOp::Load32X: return "load32x";
+    case IrOp::Store32X: return "store32x";
+    case IrOp::Load8X: return "load8x";
+    case IrOp::Store8X: return "store8x";
     case IrOp::Branch: return "branch";
     case IrOp::BranchCond: return "branch_cond";
     case IrOp::BranchReg: return "branch_reg";
@@ -200,6 +246,10 @@ const char *ir_op_name(IrOp op) {
     case IrOp::FCompare: return "f_compare";
     case IrOp::FLoad: return "f_load";
     case IrOp::FStore: return "f_store";
+    case IrOp::FLoadX: return "f_loadx";
+    case IrOp::VMX128: return "vmx128";
+    case IrOp::StoreFX: return "f_storex";
+    case IrOp::FArithSP: return "f_arith_sp";
     case IrOp::Unknown: return "unknown";
     default: return "nop";
     }

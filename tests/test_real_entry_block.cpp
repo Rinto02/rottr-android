@@ -65,9 +65,12 @@ static void run() {
     CHECK(!ir.empty());
     CHECK(ir[0].op != IrOp::Unknown);
 
-    // Whatever the block is, the emitter must handle it and produce code.
+    // Whatever the block is, the emitter must handle it and produce a block
+    // that sets up its context register and returns to the host.
     std::vector<uint32_t> code;
     CHECK(arm64_emit_block(ir, code));
-    CHECK(code.size() == ir.size());
+    CHECK(code.size() >= 3);
+    CHECK(code.front() == 0xaa0003fcu); // mov x28, x0 (PpcContext pointer)
+    CHECK(code.back() == 0xd65f03c0u);  // ret
 }
 TEST_MAIN("real_entry_block")

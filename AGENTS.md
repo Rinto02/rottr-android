@@ -1,0 +1,36 @@
+# rottr-android
+
+Android port of Rise of the Tomb Raider via recompilation. Experimental; not yet booting.
+
+## Rules for the agent
+- Run the `repo-recon` skill first in a new session and keep the results in this file.
+- Never add game assets, keys, or copyrighted data to git (see `asset-and-legal-safety`).
+- Make small changes, build after each, and report exactly what you ran and what it printed.
+- Never claim something works unless you ran it. If you cannot test on a device, say so.
+- Prefer fixing root causes over adding workarounds that hide crashes.
+
+## Repo facts (from repo-recon, 2026-12-07)
+- Languages: C++17 (runtime/, tools/, tests/), Python 3 (tools/), Kotlin
+  (android/src/main/java/com/rottr/android). Build: CMake >= 3.20 + Ninja for the
+  host part; Gradle/AGP lives in `android/` for the APK.
+- Build command (host): `cmake -S . -B ~/build-host -G Ninja -DCMAKE_BUILD_TYPE=Debug
+  && cmake --build ~/build-host -j4 && ctest --test-dir ~/build-host`.
+  Build OUTSIDE the repo: this checkout lives on a mount where binaries built in
+  `build/` cannot be executed (ctest reports BAD_COMMAND / permission denied).
+- Entry point / main loop: guest entry `0x82b00790` (RVA `0x00b00790`, image base
+  `0x82000000`); host side `MainActivity` -> `NativeBridge` ->
+  `runtime/src/android/jni_bridge.cpp`. There is no boot loop yet (TODO D1).
+- Target ABI: `arm64-v8a` only; minSdk 24, target/compileSdk 34, NDK 26.1 in CI.
+- Graphics backend: game D3D9 (`D3D9LTCG`) -> DXVK d3d9 -> Vulkan. Only the
+  dispatch skeleton exists (`runtime/src/graphics/d3d9_dispatch.cpp`).
+- Test / run steps: 13 ctest binaries; `XEX=/abs/decrypted_default.xex ctest
+  --test-dir ~/build-host` also runs the real-image checks. Decode audit:
+  `python3 tools/decode_audit.py <decrypted> --dump ~/build-host/rottr_decode_dump`.
+- APK note: Google's SDK build-tools/aapt2 and the NDK are linux-x86_64 only, so
+  Gradle's `assembleDebug` cannot run on this arm64 host. A debug APK can still
+  be assembled natively: Ubuntu's arm64 `aapt2` (`android-sdk-build-tools`)
+  links the manifest, `lib/d8.jar` dexes Kotlin+stdlib, the .so is built with
+  Termux `clang++ --target=aarch64-linux-android24`, then `zipalign` +
+  `apksigner` with a debug keystore.
+- Game files in this checkout: `default.xex`, `decrypted_default.xex` and `Rise/`
+  are present locally for testing and are all git-ignored. Never commit them.

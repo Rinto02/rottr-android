@@ -94,6 +94,9 @@ PpcInsn ppc_decode(uint32_t w) {
     case 45: return dform(PpcOp::Sthu);
     case 48: return dform(PpcOp::Lfs);
     case 52: return dform(PpcOp::Stfs);
+    case 3:  return dform(PpcOp::Twi);      // twi: trap word immediate (D-form)
+    case 7:  return dform(PpcOp::Mulli);    // mulli: multiply low immediate (D-form)
+    case 8:  return dform(PpcOp::Subfic);   // subfic: subtract from immediate (D-form)
     case 58: { // DS-form: ld / ldu / lwa
         const uint32_t sub = w & 3;
         dform(sub == 0 ? PpcOp::Ld : (sub == 1 ? PpcOp::Ldu
@@ -126,6 +129,16 @@ PpcInsn ppc_decode(uint32_t w) {
             case 40:  in.op = PpcOp::Fneg;  return in;
             case 72:  in.op = PpcOp::Fmr;   return in;
             case 264: in.op = PpcOp::Fabs;  return in;
+            default: break;
+            }
+        }
+        // Single-precision (primary 59) forms
+        if (op == 59) {
+            switch (xo5) {
+            case 21: in.op = PpcOp::Fadds; return in; // fadds
+            case 25: in.op = PpcOp::Fmuls; return in; // fmuls
+            case 18: in.op = PpcOp::Fdivs; return in; // fdivs
+            case 23: in.op = PpcOp::Fmadds; return in; // fmadds
             default: break;
             }
         }
@@ -194,6 +207,16 @@ PpcInsn ppc_decode(uint32_t w) {
         in.rd = f1; in.ra = f2; in.rb = f3;
         in.op = PpcOp::Subfc;
         return in;
+    case 136: // subfe: subtract from extended (XO-form)
+        in.form = PpcForm::XOForm;
+        in.rd = f1; in.ra = f2; in.rb = f3;
+        in.op = PpcOp::Subfe;
+        return in;
+    case 459: // divwu: divide word unsigned (XO-form)
+        in.form = PpcForm::XOForm;
+        in.rd = f1; in.ra = f2; in.rb = f3;
+        in.op = PpcOp::Divwu;
+        return in;
     default: break;
     }
     in.form = PpcForm::XForm;
@@ -213,6 +236,17 @@ PpcInsn ppc_decode(uint32_t w) {
     case 792: in.op = PpcOp::Sraw;  return in;
     case 824: in.op = PpcOp::Srawi; in.sh = uint32_t(f3); return in;
     case 986: in.op = PpcOp::Extsw; return in;
+    // Indexed loads/stores (X-form): EA = rA + rB
+    case 23:  in.op = PpcOp::Lwzx;  return in; // lwzx
+    case 151: in.op = PpcOp::Stwx;  return in; // stwx
+    case 87:  in.op = PpcOp::Lbzx;  return in; // lbzx
+    case 215: in.op = PpcOp::Stbx;  return in; // stbx
+    // Shifts / extends (X-form)
+    case 26:  in.op = PpcOp::Cntlzw; return in; // cntlzw
+    case 24:  in.op = PpcOp::Slw;    return in; // slw
+    case 536: in.op = PpcOp::Srw;    return in; // srw
+    case 954: in.op = PpcOp::Extsb;  return in; // extsb
+    case 922: in.op = PpcOp::Extsh;  return in; // extsh
     case 339: // mfspr: rD <- SPR
     case 467: { // mtspr: SPR <- rS
         // The 10-bit SPR field is split: its low 5 bits are in bits 11-15 and
@@ -302,6 +336,32 @@ const char *ppc_op_name(PpcOp op) {
     case PpcOp::Fcmpu: return "fcmpu";
     case PpcOp::Lfs: return "lfs";
     case PpcOp::Stfs: return "stfs";
+    // Indexed FP loads/stores (X-form)
+    case PpcOp::Lfsx: return "lfsx";
+    case PpcOp::Stfsx: return "stfsx";
+    // Single-precision arithmetic (primary 59)
+    case PpcOp::Fadds: return "fadds";
+    case PpcOp::Fmuls: return "fmuls";
+    case PpcOp::Fdivs: return "fdivs";
+    case PpcOp::Fmadds: return "fmadds";
+    // Shifts / extends / divide
+    case PpcOp::Lwzx: return "lwzx";
+    case PpcOp::Stwx: return "stwx";
+    case PpcOp::Lbzx: return "lbzx";
+    case PpcOp::Stbx: return "stbx";
+    // Shifts / extends / divide
+    case PpcOp::Extsb: return "extsb";
+    case PpcOp::Extsh: return "extsh";
+    case PpcOp::Cntlzw: return "cntlzw";
+    case PpcOp::Slw: return "slw";
+    case PpcOp::Srw: return "srw";
+    case PpcOp::Divwu: return "divwu";
+    // D-form arithmetic / trap
+    case PpcOp::Mulli: return "mulli";
+    case PpcOp::Subfic: return "subfic";
+    case PpcOp::Twi: return "twi";
+    // XO-form subtract from extended
+    case PpcOp::Subfe: return "subfe";
     default: return "unknown";
     }
 }

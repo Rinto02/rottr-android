@@ -12,8 +12,7 @@ jobs:
   host-tests:
     runs-on: ubuntu-latest
     steps:
-      # This repo uses SHA-256 object ids and the server will not serve a
-      # fetch by commit id, so check out the branch name instead.
+      # This repository uses the normal SHA-1 object format.
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}

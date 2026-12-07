@@ -63,9 +63,13 @@ instruction with fields checked against `llvm-mc`.
 
 The IR, interpreter and emitter are a toy and cannot run the game yet:
 
-- Guest memory is big-endian (`BigEndianMem`), but the **arm64 emitter** has no
-  sized memory path: it only encodes the 8-byte `ldr`/`str` and the 1/2-byte
-  forms, and refuses everything else rather than emitting wrong code.
+- The **arm64 emitter** now works on `PpcContext` in memory (A7): a block is
+  entered with `x0 = PpcContext*`, keeps that pointer in x28, and loads/stores
+  guest registers through memory. Guest r30/r31 are ordinary registers again.
+  Memory operands are big-endian (`rev`/`rev16` after the load, before the
+  store) and the effective address is computed in a register, so negative
+  offsets work. Still missing on the memory side: no bounds check (the
+  interpreter's `BigEndianMem` has one), no indexed (`lwzx`) or update forms.
 - The interpreter now has the right widths (`lwz` = 4 bytes zero-extended, `lwa`
   and `lha` sign-extended, `stw` = 4 bytes), writes the base register back for
   update forms (`lwzu`, `stwu`, `lhau`, `ldu`, ...), sets `XER.CA` for `addic`
@@ -75,21 +79,22 @@ The IR, interpreter and emitter are a toy and cannot run the game yet:
 - The interpreter models LR and CTR (`bl` links, `bclr`/`bcctr` return through
   them, `bc` evaluates BO/BI and decrements CTR, `mflr`/`mtlr`/`mtctr` work), and
   `interp_run_mem` runs block after block from a guest image. The **emitter**
-  still has no guest LR/CTR/CR: it emits a plain `b` and a plain `blr` (as
-  `br x30`) and refuses link/conditional/indirect branches. 32-bit results of
-  logical instructions are not zero-extended to 64 bits in the interpreter.
+  reads/writes LR and CTR in `PpcContext` too (`mflr`/`mtlr`/`mtctr` emit) and a
+  plain `blr` becomes the block's `ret`. It still refuses link (`bl`),
+  conditional (`bc`) and CTR-indirect branches, and it does not write CR, so
+  `cmp*` is emitted but its flags are unused. 32-bit results of logical
+  instructions are not zero-extended to 64 bits in the interpreter.
 - A branch to address 0 ends a `interp_run_mem` run (so a return with an unset
   LR stops instead of looping) — a placeholder until the loader maps the real
   guest addresses and the Xbox kernel provides a real stack.
-- Guest `r30` maps to arm `x30` (the arm link register). The one-to-one register
-  mapping must be replaced by a CPU context struct in memory.
 - Floating point and all vector instructions are not emitted. Primary opcode 59
   (single precision) is not decoded.
-- 335,319 words (11%) still decode as UNKNOWN. Biggest classes: `lwzx`, `stwx`,
-  `lfd`, `stfd`, `mulli`, `fmuls`, `fadds`, `fsubs`, `fmadds`, `frsp`, `fcfid`,
-  `fsel`, `extsb`, `extsh`, `cntlzw`, `slw`, `subfe`, `twi`, `clrldi`, `divwu`,
-  plus about 118,000 words that are VMX128 vector instructions or data inside
-  `.text` (llvm-mc cannot decode VMX128 correctly).
+- 260,357 words (8.5%) still decode as UNKNOWN (measured on the retail image
+  with `tools/decode_audit.py`: `decoded: 2784718  still UNKNOWN: 260357`,
+  `misdecoded classes: 0`). Biggest classes: indexed loads/stores (`lwzx`,
+  `stwx`), floating point (`lfd`, `stfd`, `fmuls`, `fadds`, `fsubs`, `fmadds`),
+  plus VMX128 vector words and data inside `.text` (llvm-mc cannot decode
+  VMX128 correctly).
 
 ## 5. Steps to complete, in order
 
