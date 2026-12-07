@@ -12,8 +12,14 @@ jobs:
   host-tests:
     runs-on: ubuntu-latest
     steps:
-      # This repo uses SHA-256 object ids and the server will not serve a
-      # fetch by commit id, so check out the branch name instead.
+      # This repository uses the SHA-256 object format. actions/checkout runs
+      # `git init` first, and a SHA-1 repository cannot fetch from a SHA-256
+      # server ("fatal: mismatched algorithms: client sha1; server sha256"),
+      # so tell git which format to initialise.
+      - name: Initialise git as SHA-256 (this repository is SHA-256)
+        run: git config --global init.defaultObjectFormat sha256
+      # The server will not serve a fetch by commit id, so check out the branch
+      # name instead.
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
@@ -37,6 +43,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
+      - name: Initialise git as SHA-256 (this repository is SHA-256)
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
@@ -75,6 +83,8 @@ jobs:
       GHIDRA_VERSION: "11.1.2"
       GHIDRA_RELEASE: "20240709"
     steps:
+      - name: Initialise git as SHA-256 (this repository is SHA-256)
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
