@@ -55,8 +55,25 @@ cmake --build build/host --parallel 2
 ctest --test-dir build/host --output-on-failure
 ```
 
-The Android arm64 APK is produced by GitHub Actions
-(`.github/workflows/build-android.yml`).
+## Build (Android APK, via CI)
+
+The `apk` job in `.github/workflows/build.yml` builds the debug APK on
+ubuntu-latest with Gradle 8.7 + AGP 8.5.2 + NDK 26.1 and uploads it as the
+`rottr-debug-apk` artifact (Actions run -> Artifacts). Run it from
+**Actions -> build -> Run workflow**, or push to `main`.
+
+```bash
+adb install -r rottr-debug-apk/app-debug.apk
+adb push decrypted_default.xex /sdcard/Download/   # app reads its files dir
+adb shell run-as com.rottr.android cp /sdcard/Download/decrypted_default.xex files/
+adb shell am start -n com.rottr.android/.MainActivity
+adb logcat -s rottr
+```
+
+What the APK does today: loads `librottr_android.so`, parses the XEX and maps
+it into guest memory, and reports the result on screen and in logcat. It does
+**not** execute the game: the 360 kernel, D3D9/DXVK and the recompiled code are
+not implemented yet (`docs/TODO.md`, sections C-E).
 
 ### Termux note (local host build)
 

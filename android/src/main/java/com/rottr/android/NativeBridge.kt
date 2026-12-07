@@ -7,6 +7,12 @@ package com.rottr.android
 object NativeBridge {
     init { System.loadLibrary("rottr_android") }
 
+    /**
+     * Build identity of the native runtime. Calling it proves the .so loaded,
+     * even when no game file is present.
+     */
+    external fun nativeVersion(): String
+
     /** Returns an opaque session handle (jlong) for the given decrypted XEX. */
     external fun nativeCreateSession(xexPath: String): Long
 

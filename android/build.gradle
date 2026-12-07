@@ -1,22 +1,29 @@
-# Android app scaffold for rottr-android.
-# The native lib (librottr_android.so) is built by the NDK toolchain in CI and
-# loads the recompiled game. This gradle module is intentionally minimal.
-
-plugins { id 'com.android.application' }
+// Android app module for rottr-android.
+//
+// librottr_android.so is built from ../CMakeLists.txt with the NDK and exposes
+// the JNI bridge in runtime/src/android/jni_bridge.cpp. CI builds this module
+// (see .github/workflows/build.yml) and uploads the debug APK.
+plugins {
+    id 'com.android.application' version '8.5.2'
+    id 'org.jetbrains.kotlin.android' version '1.9.24'
+}
 
 android {
     namespace 'com.rottr.android'
     compileSdk 34
+    ndkVersion '26.1.10909125'
 
     defaultConfig {
         applicationId 'com.rottr.android'
         minSdk 24
         targetSdk 34
+        versionCode 1
+        versionName '0.1'
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild {
             cmake {
                 cppFlags '-std=c++17'
-                arguments '-DANDROID_STL=c++_shared'
+                arguments '-DROTTR_BUILD_ANDROID=ON', '-DANDROID_STL=c++_shared'
             }
         }
     }
@@ -30,9 +37,12 @@ android {
 
     buildTypes {
         debug { minifyEnabled false }
+        release { minifyEnabled false }
     }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    kotlinOptions { jvmTarget = '17' }
 }

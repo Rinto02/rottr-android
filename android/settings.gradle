@@ -1,0 +1,20 @@
+// Gradle entry point for the Android app. The build is a single project:
+// android/build.gradle is the app module, and it builds the native runtime from
+// ../CMakeLists.txt with the NDK.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'rottr-android'

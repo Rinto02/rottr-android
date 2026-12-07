@@ -7,6 +7,15 @@
 
 namespace rottr {
 
+// Build identity, so the app can prove the native runtime loaded even when no
+// game file is present.
+extern "C" jstring JNICALL
+Java_com_rottr_android_NativeBridge_nativeVersion(JNIEnv *env, jobject) {
+    return env->NewStringUTF(
+        "rottr-android 0.1 (ppc64 guest, arm64 host) - "
+        "loader only, the guest is not executed yet");
+}
+
 extern "C" jlong JNICALL
 Java_com_rottr_android_NativeBridge_nativeCreateSession(JNIEnv *env, jobject,
                                                         jstring path) {

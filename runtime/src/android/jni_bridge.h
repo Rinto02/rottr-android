@@ -16,6 +16,10 @@ struct GameSession {
     bool loaded = false;
 };
 
+// JNI: nativeVersion() -> build identity string (proves the .so loaded)
+extern "C" jstring JNICALL
+Java_com_rottr_android_NativeBridge_nativeVersion(JNIEnv *env, jobject);
+
 // JNI: nativeCreateSession(xexPath) -> jlong (pointer to GameSession)
 extern "C" jlong JNICALL
 Java_com_rottr_android_NativeBridge_nativeCreateSession(JNIEnv *env,

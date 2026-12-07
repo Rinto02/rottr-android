@@ -4,7 +4,17 @@ project(rottr_android LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-option(ROTTR_BUILD_HOST_TESTS "Build host-side tests" ON)
+# The APK build is selected explicitly by android/build.gradle: CMake's own
+# ANDROID variable is not a reliable signal (a native build on Termux reports
+# ANDROID=1 as well).
+option(ROTTR_BUILD_ANDROID "Build librottr_android.so for the APK (NDK only)" OFF)
+
+if(ROTTR_BUILD_ANDROID)
+  set(_rottr_tests_default OFF)
+else()
+  set(_rottr_tests_default ON)
+endif()
+option(ROTTR_BUILD_HOST_TESTS "Build host-side tests" ${_rottr_tests_default})
 
 # ---- host-testable core (no Android, no real game files) -------------------
 add_library(rottr_core STATIC
@@ -75,16 +85,31 @@ if(ROTTR_BUILD_HOST_TESTS)
   add_test(NAME ppc_memory COMMAND test_ppc_memory)
 endif()
 
-# ---- standalone CLI (always built) ----------------------------------------
-add_executable(rottr_ppc2arm runtime/src/cpu_ppc64/rottr_ppc2arm.cpp)
-target_link_libraries(rottr_ppc2arm PRIVATE rottr_core)
-add_executable(rottr_decode_dump tools/decode_dump.cpp)
-target_link_libraries(rottr_decode_dump PRIVATE rottr_core)
+# ---- standalone CLI (host builds only) -------------------------------------
+if(NOT ROTTR_BUILD_ANDROID)
+  add_executable(rottr_ppc2arm runtime/src/cpu_ppc64/rottr_ppc2arm.cpp)
+  target_link_libraries(rottr_ppc2arm PRIVATE rottr_core)
 
-add_executable(rottr_coverage runtime/src/cpu_ppc64/coverage.cpp)
-target_link_libraries(rottr_coverage PRIVATE rottr_core)
+  add_executable(rottr_decode_dump tools/decode_dump.cpp)
+  target_link_libraries(rottr_decode_dump PRIVATE rottr_core)
+
+  add_executable(rottr_coverage runtime/src/cpu_ppc64/coverage.cpp)
+  target_link_libraries(rottr_coverage PRIVATE rottr_core)
+endif()
 
 # ---- Android arm64 runtime (built by CI / NDK toolchain) -------------------
-# librottr.so, PPC64 recompiler, DXVK d3d9, and the JNI/WSI layer are added
-# here as the corresponding sources land. They are Android-only and are not
-# compiled by the host test build.
+# librottr_android.so is the recompiler front-end (XEX loader, guest CPU model,
+# PPC64 decoder/lifter/interpreter, arm64 emitter) behind the JNI bridge the APK
+# calls. DXVK d3d9 and the window system layer get added here as those sources
+# land. Only built when android/build.gradle asks for it with
+# -DROTTR_BUILD_ANDROID=ON.
+if(ROTTR_BUILD_ANDROID)
+  # rottr_core is a static library, so it must be position-independent before
+  # it can be linked into the shared object.
+  set_target_properties(rottr_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+  add_library(rottr_android SHARED
+      runtime/src/android/jni_bridge.cpp
+  )
+  target_link_libraries(rottr_android PRIVATE rottr_core log)
+endif()
