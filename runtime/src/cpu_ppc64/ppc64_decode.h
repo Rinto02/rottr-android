@@ -50,6 +50,8 @@ enum class PpcOp {
     Mulli, Subfic, Twi,
     // XO-form subtract from extended
     Subfe,
+    // VMX128 vector instructions (primary opcode 31)
+    VMX128,
     // floating point (A-form, primary 59/63) + FP load/store
     Fadd, Fsub, Fmul, Fdiv, Fmr, Fneg, Fabs, Fcmpu, Lfs, Stfs,
     Fadds, Fmuls, Fdivs, Fmadds,   // single-precision (primary 59)

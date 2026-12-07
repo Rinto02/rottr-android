@@ -81,6 +81,7 @@ enum class IrOp {
     StoreFX,  // mem32[ra+rb] = rd      (stfsx)
     // Single-precision arithmetic (primary 59)
     FArithSP, // fd = fa <op> fb  (imm: 0=fadds,1=fmuls,2=fdivs,3=fmadds)
+    VMX128, // vector instructions (unliftable without llvm-mc)
     Unknown,
 };
 
