@@ -382,5 +382,129 @@ static void run() {
         std::vector<uint32_t> code;
         CHECK(!arm64_emit_block(ctv, code));
     }
+    // ---- B1 integer instructions: interpret checks ----
+    // lwzx r3, [r4 + r5] : r4=0x100, r5=8, mem[0x108]=0xDEADBEEF -> r3=0xDEADBEEF
+    {
+        GuestMemory m; m.resize(0x1000);
+        InterpState s; s.r[4] = 0x100; s.r[5] = 8;
+        m.store(0x108, 4, 0xDEADBEEFu);
+        run_on(s, m, {0x7C83282Eu}); // lwzx r3, r4, r5
+        CHECK(s.r[3] == 0xDEADBEEFu);
+    }
+    // stwx r3, [r4 + r5] : r3=0x12345678, r4=0x200, r5=4 -> mem[0x204]=0x12345678
+    {
+        GuestMemory m; m.resize(0x1000);
+        InterpState s; s.r[3] = 0x12345678u; s.r[4] = 0x200; s.r[5] = 4;
+        run_on(s, m, {0x7C83292Eu}); // stwx r3, r4, r5
+        CHECK(m.load(0x204, 4) == 0x12345678u);
+    }
+    // lbzx r3, [r4 + r5] : r4=0x300, r5=1, mem[0x301]=0xAB -> r3=0xAB
+    {
+        GuestMemory m; m.resize(0x1000);
+        InterpState s; s.r[4] = 0x300; s.r[5] = 1;
+        m.store(0x301, 1, 0xABu);
+        run_on(s, m, {0x7C8328AEu}); // lbzx r3, r4, r5
+        CHECK(s.r[3] == 0xABu);
+    }
+    // stbx r3, [r4 + r5] : r3=0xCD, r4=0x400, r5=2 -> mem[0x402]=0xCD
+    {
+        GuestMemory m; m.resize(0x1000);
+        InterpState s; s.r[3] = 0xCDu; s.r[4] = 0x400; s.r[5] = 2;
+        run_on(s, m, {0x7C8329AEu}); // stbx r3, r4, r5
+        CHECK(m.load(0x402, 1) == 0xCDu);
+    }
+    // cntlzw r3, r4 : r4=0x40000000 -> r3=1 (one leading zero)
+    {
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[4] = 0x40000000u;
+        run_on(s, m, {0x7C830034u}); // cntlzw r3, r4
+        CHECK(s.r[3] == 1u);
+    }
+    // cntlzw r3, r4 : r4=0 -> r3=32
+    {
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[4] = 0;
+        run_on(s, m, {0x7C830034u}); // cntlzw r3, r4
+        CHECK(s.r[3] == 32u);
+    }
+    // slw r3, r4, r5 : r4=0x0000000F, r5=4 -> r3=0xF0
+    {
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[4] = 0x0000000Fu; s.r[5] = 4;
+        run_on(s, m, {0x7C832830u}); // slw r3, r4, r5
+        CHECK(s.r[3] == 0xF0u);
+    }
+    // srw r3, r4, r5 : r4=0xF0000000, r5=4 -> r3=0x0F000000
+    {
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[4] = 0xF0000000u; s.r[5] = 4;
+        run_on(s, m, {0x7C832C30u}); // srw r3, r4, r5
+        CHECK(s.r[3] == 0x0F000000u);
+    }
+    // extsb r3, r4 : r4=0xFFFFFF80 -> r3=0xFFFFFFFFFFFFFF80 (-128)
+    {
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[4] = 0xFFFFFF80u;
+        run_on(s, m, {0x7C830774u}); // extsb r3, r4
+        CHECK(s.r[3] == 0xFFFFFFFFFFFFFF80ull);
+    }
+    // extsh r3, r4 : r4=0xFFFF8000 -> r3=0xFFFFFFFFFFFF8000 (-32768)
+    {
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[4] = 0xFFFF8000u;
+        run_on(s, m, {0x7C830734u}); // extsh r3, r4
+        CHECK(s.r[3] == 0xFFFFFFFFFFFF8000ull);
+    }
+    // divwu r3, r4, r5 : r4=10, r5=3 -> r3=3
+    {
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[4] = 10; s.r[5] = 3;
+        run_on(s, m, {0x7C642B96u}); // divwu r3, r4, r5
+        CHECK(s.r[3] == 3u);
+    }
+    // divwu r3, r4, r5 : r5=0 -> r3=0xFFFFFFFF (divide by zero)
+    {
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[4] = 10; s.r[5] = 0;
+        run_on(s, m, {0x7C642B96u}); // divwu r3, r4, r5
+        CHECK(s.r[3] == 0xFFFFFFFFull);
+    }
+    // mulli r3, r4, 100 : r4=7 -> r3=700
+    {
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[4] = 7;
+        run_on(s, m, {0x1C640064u}); // mulli r3, r4, 100
+        CHECK(s.r[3] == 700u);
+    }
+    // subfic r3, r4, 200 : r4=50 -> r3=150
+    {
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[4] = 50;
+        run_on(s, m, {0x206400C8u}); // subfic r3, r4, 200
+        CHECK(s.r[3] == 150u);
+    }
+    // subfe r3, r4, r5 with CA=0 : r4=5, r5=10 -> r3=10-5-1+0=4
+    {
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[4] = 5; s.r[5] = 10; s.xer.ca = 0;
+        run_on(s, m, {0x7C642910u}); // subfe r3, r4, r5
+        CHECK(s.r[3] == 4u);
+    }
+    // subfe r3, r4, r5 with CA=1 : r4=5, r5=10 -> r3=10-5-1+1=5
+    {
+        GuestMemory m; m.resize(16);
+        InterpState s; s.r[4] = 5; s.r[5] = 10; s.xer.ca = 1;
+        run_on(s, m, {0x7C642910u}); // subfe r3, r4, r5
+        CHECK(s.r[3] == 5u);
+    }
+    // twi is not liftable: block ends before it
+    {
+        GuestMemory m; m.resize(0x2000);
+        InterpState s; s.pc = 0x1000;
+        place(m, 0x1000, {0x38600001u, 0x0C830032u}); // li r3,1 ; twi 4,r3,50
+        InterpRun r = interp_run_mem(s, m, 0x1000);
+        CHECK(r.steps == 1); // only li executed, twi ends the block
+        CHECK(s.r[3] == 1u);
+    }
 }
 TEST_MAIN("ppc64_interp")

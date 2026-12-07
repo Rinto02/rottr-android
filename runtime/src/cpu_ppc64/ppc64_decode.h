@@ -34,14 +34,25 @@ enum class PpcOp {
     // loads/stores (D/DS-form); a trailing 'u' is the update form
     Lwz, Lwzu, Lwa, Lbz, Lbzu, Lha, Lhau, Lhzu, Lhz, Ld, Ldu,
     Stw, Stb, Sth, Stwu, Stbu, Sthu, Std, Stdu,
+    // indexed loads/stores (X-form)
+    Lwzx, Stwx, Lbzx, Stbx,
+    // indexed FP loads/stores (X-form)
+    Lfsx, Stfsx,
     // M-form / rotates / shifts
     Rlwinm, Rlwimi, Srawi, Sraw, Extsw,
+    // extended sign / shifts / divide (X-form / XO-form)
+    Extsb, Extsh, Cntlzw, Slw, Srw, Divwu,
     // branches
     B, Bc, Bclr, Bcctr,
     // special-purpose register moves (mflr/mtlr/mtctr/mfspr/mtspr)
     Mfspr, Mtspr,
+    // D-form arithmetic / trap
+    Mulli, Subfic, Twi,
+    // XO-form subtract from extended
+    Subfe,
     // floating point (A-form, primary 59/63) + FP load/store
     Fadd, Fsub, Fmul, Fdiv, Fmr, Fneg, Fabs, Fcmpu, Lfs, Stfs,
+    Fadds, Fmuls, Fdivs, Fmadds,   // single-precision (primary 59)
     Unknown,
 };
 

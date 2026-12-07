@@ -35,6 +35,11 @@ enum class IrOp {
     Store8,   // mem[ra + imm] = low byte
     Store16,  // mem[ra + imm] = low half
     Store32,  // mem[ra + imm] = low word           (stw)
+    // Indexed loads/stores (X-form): EA = ra + rb, no immediate
+    Load32X,  // rd = zero-extended mem32[ra + rb]  (lwzx)
+    Store32X, // mem32[ra + rb] = rd                (stwx)
+    Load8X,   // rd = zero-extended mem8[ra + rb]   (lbzx)
+    Store8X,  // mem8[ra + rb] = rd                 (stbx)
     CmpImm,   // signed compare ra vs imm -> CR[crf]
     CmpImmU,  // unsigned compare ra vs imm -> CR[crf]
     CmpReg,   // signed compare ra vs rb -> CR[crf]
@@ -45,6 +50,18 @@ enum class IrOp {
     RotInsert, // ra = (ra & ~mask) | (rotl32(rb,sh) & mask)
     Srawi,    // rd = ra >> imm (arithmetic, 32-bit)
     Extsw,    // rd = sign-extend low 32 of ra
+    // Extended sign / shifts / divide
+    ExtSb,    // rd = sign-extend low 8 bits of ra       (extsb)
+    ExtSh,    // rd = sign-extend low 16 bits of ra      (extsh)
+    ClzW,     // rd = count-leading-zeros_32(ra)         (cntlzw)
+    ShlW,     // rd = ra << rb (32-bit logical)          (slw)
+    ShrW,     // rd = ra >> rb (32-bit logical)          (srw)
+    DivU,     // rd = ra / rb (32-bit unsigned)          (divwu)
+    // D-form immediate arithmetic
+    MulImm,   // rd = ra * imm (32-bit)                  (mulli)
+    SubFromImm, // rd = imm - ra (32-bit)               (subfic)
+    // XO-form subtract from extended
+    SubfeCarry, // rd = rb - ra + CA - 1 (32-bit)       (subfe)
     // Control flow. `imm` is a byte displacement from pc, or an absolute
     // address when `absolute` (the AA bit) is set; `link` stores pc+4 in LR.
     Branch,     // b/bl                            (bc's unconditional siblings)
@@ -60,6 +77,10 @@ enum class IrOp {
     FCompare, // fcmpu ra, rb -> cr
     FLoad,    // fd = float mem[ra+imm]
     FStore,   // mem[ra+imm] = float fd
+        FLoadX,   // rd = float mem32[ra+rb]  (lfsx)
+    StoreFX,  // mem32[ra+rb] = rd      (stfsx)
+    // Single-precision arithmetic (primary 59)
+    FArithSP, // fd = fa <op> fb  (imm: 0=fadds,1=fmuls,2=fdivs,3=fmadds)
     Unknown,
 };
 

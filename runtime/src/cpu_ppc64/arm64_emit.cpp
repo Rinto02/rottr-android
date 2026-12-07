@@ -201,6 +201,13 @@ bool arm64_emit_ir(const IrInst &ir, std::vector<uint32_t> &out) {
     case IrOp::Extsw:
         out.push_back(enc_sxtw(rd, ra));
         return true;
+    case IrOp::ExtSb: case IrOp::ExtSh:
+    case IrOp::ClzW: case IrOp::ShlW: case IrOp::ShrW:
+    case IrOp::DivU: case IrOp::MulImm: case IrOp::SubFromImm:
+    case IrOp::SubfeCarry:
+    case IrOp::Load32X: case IrOp::Store32X:
+    case IrOp::Load8X: case IrOp::Store8X:
+        return false; // deferred: interpreter covers these
     case IrOp::Branch:
         // A plain relative b maps to a single arm64 B. bl would need the guest
         // LR in a host register, and AA targets are absolute: both refused.
