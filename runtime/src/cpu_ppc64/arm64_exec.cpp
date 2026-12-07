@@ -7,49 +7,46 @@
 namespace rottr {
 
 namespace {
-// LDR Xt, [Xn, #imm]  (64-bit, imm scaled by 8, imm12)
-uint32_t ldr(int rt, int rn, uint16_t imm12) {
-    return 0xF9400000u | (uint32_t(imm12) << 10) | (uint32_t(rn) << 5) | uint32_t(rt);
-}
-// STR Xt, [Xn, #imm]
-uint32_t str(int rt, int rn, uint16_t imm12) {
-    return 0xF9000000u | (uint32_t(imm12) << 10) | (uint32_t(rn) << 5) | uint32_t(rt);
-}
+// stp x28, x30, [sp, #-16]!  /  ldp x28, x30, [sp], #16
+constexpr uint32_t kStpX28X30 = 0xA9BF7BFDu;
+constexpr uint32_t kLdpX28X30 = 0xA8C17BFDu;
 constexpr uint32_t kRet = 0xD65F03C0u;
 } // namespace
 
-bool arm64_execute(const std::vector<uint32_t> &code, Arm64Regs &regs) {
+bool arm64_execute(const std::vector<uint32_t> &code, PpcContext &ctx) {
     if (code.empty())
         return false;
 
-    // Build: prologue (load x1..x15 from the struct, keeping the pointer in
-    // x16), the block, epilogue (store x1..x15 back), ret. x0 carries the
-    // struct pointer on entry (AAPCS64). We move it to x16 and reload x0 too.
-    std::vector<uint32_t> prog;
-    prog.push_back(0xAA0003F0u); // mov x16, x0  (orr x16, xzr, x0)
-    for (int i = 0; i <= 15; ++i)
-        prog.push_back(ldr(i, 16, uint16_t(i))); // x[i] = [x16 + i*8]
-    // The block, with its final `br x30` turned into a jump to the epilogue is
-    // not expressible; instead we keep `br x30` and set x30 to the epilogue by
-    // appending the epilogue inline and branching over it is impossible. So we
-    // require the block to end in `br x30` and we place the epilogue at a fixed
-    // offset by replacing `br x30` with `b <epilogue>` (same image, relative).
+    // The block is a function: x0 = PpcContext*, and it ends in `ret`. Its own
+    // prologue (`mov x28, x0`) sets up the context register, so the host only
+    // has to preserve x28/x30 around the call.
+    // A block's final `ret` (the end of a block, or the `blr` of a returning
+    // leaf) must not return to the host directly: that would leave our stack
+    // frame pushed. It becomes a `b <epilogue>` instead.
     std::vector<uint32_t> body = code;
-    const size_t epilogue_index = prog.size() + body.size();
-    if (body.back() == 0xD61F03C0u) { // br x30 -> b epilogue
-        // PC-relative branch in instructions (imm26 = (target - pc)/4).
-        int64_t delta = int64_t(epilogue_index) -
-                        int64_t(prog.size() + body.size() - 1);
-        body.back() = 0x14000000u | (uint32_t(delta & 0x3FFFFFF));
-    }
+    // Trailing returns are the block's own (`blr` lifts to `ret`, and
+    // arm64_emit_block appends one more), so strip the whole run.
+    size_t body_len = body.size();
+    while (body_len > 0 && body[body_len - 1] == kRet)
+        --body_len;
+    const bool repoint_return = body_len != body.size();
+    body.resize(body_len);
+
+    std::vector<uint32_t> prog;
+    prog.reserve(body.size() + 4);
+    prog.push_back(kStpX28X30);
     prog.insert(prog.end(), body.begin(), body.end());
-    for (int i = 0; i <= 15; ++i)
-        prog.push_back(str(i, 16, uint16_t(i))); // [x16 + i*8] = x[i]
+    if (repoint_return) {
+        // `b` targets are PC-relative in instruction words. This placeholder is
+        // the last word before the epilogue, so the epilogue follows it.
+        prog.push_back(0x14000000u | 1u);
+    }
+    prog.push_back(kLdpX28X30);
     prog.push_back(kRet);
 
     const size_t page = size_t(sysconf(_SC_PAGESIZE));
-    size_t bytes = prog.size() * sizeof(uint32_t);
-    size_t alloc = ((bytes + page - 1) / page) * page;
+    const size_t bytes = prog.size() * sizeof(uint32_t);
+    const size_t alloc = ((bytes + page - 1) / page) * page;
     void *mem = mmap(nullptr, alloc, PROT_READ | PROT_WRITE,
                      MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (mem == MAP_FAILED)
@@ -59,9 +56,9 @@ bool arm64_execute(const std::vector<uint32_t> &code, Arm64Regs &regs) {
         munmap(mem, alloc);
         return false;
     }
-    using Fn = void (*)(Arm64Regs *);
+    using Fn = void (*)(PpcContext *);
     Fn fn = reinterpret_cast<Fn>(mem);
-    fn(&regs);
+    fn(&ctx);
     munmap(mem, alloc);
     return true;
 }

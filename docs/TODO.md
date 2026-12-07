@@ -57,9 +57,16 @@ the commit message or report. One task per commit, message ends with `[skip ci]`
   8 steps`), `beq` taken / `bne` not taken on CR0.EQ, `bctr` through CTR, and
   `mflr`/`mtctr`. New `interp_run_mem` runs block after block from guest memory.
   Audit: `decoded: 2709756  still UNKNOWN: 335319  misdecoded classes: 0`.
-- [ ] **A7. Replace the one-to-one register mapping** (guest r30 clobbers arm x30).
+- [x] **A7. Replace the one-to-one register mapping** (guest r30 clobbers arm x30).
   Emitter works from `PpcContext` in memory. Done when: `arm64_exec` test results
   equal the interpreter for every test block (run in Termux or proot, both arm64).
+  Done: emitted blocks run as `x0 = PpcContext*`, keep it in x28 and read/write
+  every guest register in memory, so r30/r31 are ordinary registers again.
+  `arm64_exec: 23 checks, 0 failures` on aarch64 (li/add, xor, r30+r31 usage,
+  big-endian `stw`/`lwz` all equal to the interpreter); all 13 tests pass.
+  Memory operands now go through a computed EA with `rev`/`rev16` byte swaps;
+  `lwz`/`stw` and `ld`/`std`/`lhz`/`sth`/`lbz`/`stb` emit. Audit unchanged:
+  `decoded: 2784718  still UNKNOWN: 260357  misdecoded classes: 0`.
 
 ## B. Cover the instructions the game really uses
 

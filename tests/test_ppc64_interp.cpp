@@ -283,7 +283,7 @@ static void run() {
         code.clear();
         std::vector<uint32_t> plw = {0x80640008u};
         std::vector<IrInst> pl = ppc_lift_block(plw.data(), plw.size());
-        CHECK(!arm64_emit_block(pl, code)); // Load32 has no encoding yet
+        CHECK(arm64_emit_block(pl, code)); // lwz is emitted (A7: big-endian load)
     }
 
     // ---- A6: branches, LR and CTR. Program words are llvm-mc encodings with

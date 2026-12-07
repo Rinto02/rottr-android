@@ -1,6 +1,7 @@
 // End-to-end: PPC64 words -> decode -> lift -> (a) interpret, (b) emit arm64.
 // Proves the whole static-recompilation front-to-back path is self-consistent.
 #include "cpu_ppc64/arm64_emit.h"
+#include "cpu_ppc64/arm64_exec.h"
 #include "cpu_ppc64/ppc64_interp.h"
 #include "test_common.h"
 
@@ -23,14 +24,19 @@ static void run() {
     CHECK(st.r[3] == 3);
     CHECK(st.halted);
 
-    // (b) arm64 emission: 4 IR ops, but mov_imm(1) and mov_imm(2) are 1 word
-    // each, add 1, br 1 => 4 words. Verify the exact bytes (ground truth).
+    // (b) arm64 emission. The block sets up its context register, performs each
+    // IR op through PpcContext memory and returns to the host.
     std::vector<uint32_t> code;
     CHECK(arm64_emit_block(ir, code));
-    CHECK(code.size() == 4);
-    CHECK(code[0] == 0xd2800023u); // movz x3,1
-    CHECK(code[1] == 0xd2800044u); // movz x4,2
-    CHECK(code[2] == 0x8b040063u); // add x3,x3,x4
-    CHECK(code[3] == 0xd61f03c0u); // br x30
+    CHECK(code.front() == 0xaa0003fcu); // mov x28, x0   (context pointer)
+    CHECK(code.back() == 0xd65f03c0u);  // ret
+
+#if defined(__aarch64__)
+    // ... and it produces the interpreter's result when actually executed.
+    PpcContext ctx;
+    CHECK(arm64_execute(code, ctx));
+    CHECK(ctx.r[3] == st.r[3]);
+    CHECK(ctx.r[4] == st.r[4]);
+#endif
 }
 TEST_MAIN("e2e_ppc64_to_arm64")
