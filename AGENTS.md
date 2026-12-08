@@ -18,23 +18,30 @@ Android port of Rise of the Tomb Raider via recompilation. Experimental; not yet
   Build OUTSIDE the repo: this checkout lives on a mount where binaries built in
   `build/` cannot be executed (ctest reports BAD_COMMAND / permission denied).
 - Entry point / main loop: guest entry `0x82b00790` (RVA `0x00b00790`, image base
-  `0x82000000`); host side `MainActivity` -> `NativeBridge` ->
-  `runtime/src/android/jni_bridge.cpp`. There is no boot loop yet (TODO D1).
-- Target ABI: `arm64-v8a` only; the app module uses minSdk 24, target/compileSdk
-  34, NDK 26.1 in CI. The ReXGlue runtime itself needs API 28 (`iconv` in bionic)
-  and a Clang >= 20 NDK (r29 for the cross-build).
+  `0x82000000`); the old `MainActivity`/`NativeBridge` path is gone. The app is
+  SDL3's `org.libsdl.app.SDLActivity`, which loads `libmain.so` and calls its
+  exported `SDL_main`. There is no boot loop yet (TODO D1).
+- Target ABI: `arm64-v8a` only; the app module uses minSdk 28, target/compileSdk
+  34. The ReXGlue runtime itself needs API 28 (`iconv` in bionic) and a Clang >=
+  20 NDK (r29 for the cross-build).
 - ReXGlue track (Plan R): codegen is complete and the desktop runtime links and
   loads (see `docs/REX_LOG.md`). R5a is done: the Android arm64 cross-build now
   targets Android for real via `android/proot-android-arm64.toolchain.cmake`
   (NDK r29, `arm64-v8a`, `android-28`) plus `patches/rexglue-sdk-android.patch`,
   and `librexbase.so` links for arm64 with bionic-only dependencies in
-  `~/rexglue-sdk/out/android-arm64`. Still open: every other module, the `rottr`
-  executable, the APK, and any device run.
+  `~/rexglue-sdk/out/android-arm64`. R5b is done (build side): every module,
+  `libmain.so` (exported `SDL_main`) and the debug APK build for arm64. Still
+  open: install and the first device run.
 - Graphics backend: game D3D9 (`D3D9LTCG`) -> DXVK d3d9 -> Vulkan. Only the
   dispatch skeleton exists (`runtime/src/graphics/d3d9_dispatch.cpp`).
 - Test / run steps: 13 ctest binaries; `XEX=/abs/decrypted_default.xex ctest
   --test-dir ~/build-host` also runs the real-image checks. Decode audit:
   `python3 tools/decode_audit.py <decrypted> --dump ~/build-host/rottr_decode_dump`.
+- Build (Plan R, one command): `bash android/setup-proot.sh` applies the SDK
+  patch, unpacks the NDK pieces, builds the host tool, cross-builds arm64 and
+  runs `bash android/build-apk.sh`. Output: `android/build/rottr-debug.apk`
+  (arm64, debug-signed, `MANAGE_EXTERNAL_STORAGE`, game image
+  `/storage/emulated/0/ROTTR/rottr.iso`, `title.update_root` empty).
 - APK note: Google's SDK build-tools/aapt2 and the NDK are linux-x86_64 only, so
   Gradle's `assembleDebug` cannot run on this arm64 host. A debug APK can still
   be assembled natively: Ubuntu's arm64 `aapt2` (`android-sdk-build-tools`)
