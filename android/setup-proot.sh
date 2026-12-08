@@ -69,7 +69,7 @@ if [ ! -f "$ndk/build/cmake/android.toolchain.cmake" ] || \
      'android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/sysroot/*' \
      'android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/lib/*')
 fi
-# The NDK's own clang is x86_64; point its bin folder at the proot's clang-20.
+# Point the NDK compiler bin directory at the host's clang-20 toolchain.
 mkdir -p "$llvm_bin"
 for t in clang clang++ llvm-ar llvm-ranlib llvm-strip llvm-nm llvm-objdump \
          llvm-objcopy llvm-readelf ld.lld lld; do
