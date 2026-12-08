@@ -43,8 +43,11 @@ jobs:
       - name: Install Linux host toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build git unzip wget curl zip \
-            openjdk-17-jdk-headless
+          sudo apt-get install -y cmake ninja-build git unzip wget curl zip pkg-config \
+            openjdk-17-jdk-headless g++-13 libstdc++-13-dev \
+            libgtk-3-dev libx11-xcb-dev libxss-dev libwayland-dev libwayland-bin \
+            wayland-protocols libxkbcommon-dev libdecor-0-dev libasound2-dev \
+            libpulse-dev libpipewire-0.3-dev
           wget -q https://apt.llvm.org/llvm.sh -O /tmp/llvm.sh
           sudo bash /tmp/llvm.sh 20
           sudo apt-get install -y clang-20 clang-tools-20 lld-20 llvm-20
