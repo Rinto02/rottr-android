@@ -92,7 +92,7 @@ jobs:
           text = path.read_text()
           text = text.replace(
               'game_root = "../../mnt/downloads/workspace/rottr"',
-              'game_root = "."',
+              'game_root = ".."',
           )
           text = text.replace(
               'file_path = "../../mnt/downloads/workspace/rottr/decrypted_default.xex"',
