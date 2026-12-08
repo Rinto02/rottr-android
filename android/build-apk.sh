@@ -69,7 +69,13 @@ find "$out/classes" -name '*.class' > "$out/classes.txt"
 (cd "$out/apk" && unzip -q -o "$out/base.apk")
 cp "$native"/lib*.so "$out/apk/lib/arm64-v8a/"
 cp "$out/dex/classes.dex" "$out/apk/"
-(cd "$out/apk" && zip -q -X -r "$out/unsigned.apk" .)
+# Android 11+ rejects APKs whose resources.arsc is compressed (-124).
+# Store the resource table first, then compress the remaining APK entries.
+(
+  cd "$out/apk"
+  zip -q -X -0 "$out/unsigned.apk" resources.arsc
+  zip -q -X -r "$out/unsigned.apk" . -x resources.arsc
+)
 
 # 4. Align and sign with the standard Android debug key.
 ks=$HOME/.android/debug.keystore
@@ -80,6 +86,17 @@ if [ ! -f "$ks" ]; then
     -keyalg RSA -keysize 2048 -validity 10000 > /dev/null
 fi
 "$zipalign" -f 4 "$out/unsigned.apk" "$out/aligned.apk"
+"$zipalign" -c -v 4 "$out/aligned.apk"
+if ! unzip -lv "$out/aligned.apk" | awk '
+  $NF == "resources.arsc" {
+    found = 1
+    if ($2 != "Stored") bad = 1
+  }
+  END { exit !(found && !bad) }
+'; then
+  echo "resources.arsc must be present and stored uncompressed" >&2
+  exit 1
+fi
 "$bt/apksigner" sign --ks "$ks" --ks-key-alias androiddebugkey \
   --ks-pass pass:android --key-pass pass:android \
   --out "$apk" "$out/aligned.apk"
