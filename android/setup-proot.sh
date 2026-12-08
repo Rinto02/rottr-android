@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Rebuilds everything for the Android port from an arm64 Ubuntu proot (or any
-# arm64 Linux with clang-20, cmake, ninja, unzip, a JDK and the Android SDK):
+# Rebuilds everything for Android arm64-v8a from an x86_64 or arm64 Linux host
+# with clang-20, cmake, ninja, unzip, a JDK and the Android SDK:
 #
 #   1. ReXGlue SDK v0.13.1 checkout + patches/rexglue-sdk-android.patch
 #   2. the NDK pieces the wrapper toolchain needs (headers, sysroot, libs)
@@ -22,7 +22,12 @@ ndk=${NDK_ROOT:-$HOME/ndk/android-ndk-r29}
 ndk_zip=${NDK_ZIP:-$HOME/downloads/android-ndk-r29-linux.zip}
 jobs=${JOBS:-$(nproc)}
 build=$proj/out/build/android-arm64
-host_tool=$sdk/out/linux-arm64/RelWithDebInfo/rexgluerd
+case "$(uname -m)" in
+  x86_64|amd64) host_preset=linux-amd64 ;;
+  aarch64|arm64) host_preset=linux-arm64 ;;
+  *) echo "unsupported host architecture: $(uname -m)" >&2; exit 1 ;;
+esac
+host_tool=$sdk/out/$host_preset/RelWithDebInfo/rexgluerd
 log=${ROTTR_BUILD_LOG:-$HOME/rottr-build.log}
 llvm_bin=$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin
 
@@ -64,7 +69,7 @@ if [ ! -f "$ndk/build/cmake/android.toolchain.cmake" ] || \
      'android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/sysroot/*' \
      'android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/lib/*')
 fi
-# The NDK's own clang is x86_64; point its bin folder at the proot's clang-20.
+# Point the NDK compiler bin directory at the host's clang-20 toolchain.
 mkdir -p "$llvm_bin"
 for t in clang clang++ llvm-ar llvm-ranlib llvm-strip llvm-nm llvm-objdump \
          llvm-objcopy llvm-readelf ld.lld lld; do
@@ -78,8 +83,8 @@ builtins=$(echo "$ndk"/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/*/lib/lin
 
 step "host rexglue tool"
 if [ ! -x "$host_tool" ]; then
-  (cd "$sdk" && cmake --preset linux-arm64)
-  (cd "$sdk" && cmake --build out/build/linux-arm64 --config RelWithDebInfo \
+  (cd "$sdk" && cmake --preset "$host_preset")
+  (cd "$sdk" && cmake --build "out/build/$host_preset" --config RelWithDebInfo \
                     --target rexglue -j "$jobs")
 fi
 [ -x "$host_tool" ] || { echo "host tool $host_tool was not built" >&2; exit 1; }
