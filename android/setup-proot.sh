@@ -22,7 +22,12 @@ ndk=${NDK_ROOT:-$HOME/ndk/android-ndk-r29}
 ndk_zip=${NDK_ZIP:-$HOME/downloads/android-ndk-r29-linux.zip}
 jobs=${JOBS:-$(nproc)}
 build=$proj/out/build/android-arm64
-host_tool=$sdk/out/linux-arm64/RelWithDebInfo/rexgluerd
+case "$(uname -m)" in
+  x86_64|amd64) host_preset=linux-amd64 ;;
+  aarch64|arm64) host_preset=linux-arm64 ;;
+  *) echo "unsupported host architecture: $(uname -m)" >&2; exit 1 ;;
+esac
+host_tool=$sdk/out/$host_preset/RelWithDebInfo/rexgluerd
 log=${ROTTR_BUILD_LOG:-$HOME/rottr-build.log}
 llvm_bin=$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin
 
@@ -78,8 +83,8 @@ builtins=$(echo "$ndk"/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/*/lib/lin
 
 step "host rexglue tool"
 if [ ! -x "$host_tool" ]; then
-  (cd "$sdk" && cmake --preset linux-arm64)
-  (cd "$sdk" && cmake --build out/build/linux-arm64 --config RelWithDebInfo \
+  (cd "$sdk" && cmake --preset "$host_preset")
+  (cd "$sdk" && cmake --build "out/build/$host_preset" --config RelWithDebInfo \
                     --target rexglue -j "$jobs")
 fi
 [ -x "$host_tool" ] || { echo "host tool $host_tool was not built" >&2; exit 1; }
