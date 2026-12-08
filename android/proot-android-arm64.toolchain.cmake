@@ -1,14 +1,8 @@
-# Cross toolchain for building Android arm64 (bionic) libraries INSIDE the arm64
-# proot Ubuntu, using the proot's own clang (>= 20) and only the NDK's sysroot
-# (headers + libs). No x86 NDK program is run.
-#
-# Why a wrapper: the NDK's own CMake toolchain lives under `toolchains/` and
-# expects `<ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/clang`, which is an
-# x86_64 binary that cannot run here. We unzip only the NDK's headers, libs,
-# `build/cmake` and `meta`, then point that `bin` directory at the proot's LLVM
-# (see docs/REXGLUE_PLAN.md, R5a step 1). The result is a real Android target
-# (`CMAKE_SYSTEM_NAME Android`, set by the NDK toolchain itself), so SDL3 picks
-# its Android backends and nothing links against glibc.
+# Cross toolchain for Android arm64 (bionic) libraries from a Linux host using
+# host clang-20 plus the NDK's Android sysroot, headers and runtime libraries.
+# The result is a real Android target (CMAKE_SYSTEM_NAME Android, set by the
+# NDK toolchain itself), so SDL3 selects Android backends and nothing links
+# against the host's glibc.
 #
 # One-time setup (see docs/REXGLUE_PLAN.md, R5a):
 #   mkdir -p ~/ndk && cd ~/ndk
