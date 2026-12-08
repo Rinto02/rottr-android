@@ -102,7 +102,7 @@ jobs:
         env:
           ROTTR_PROJECT: ${{ github.workspace }}/private-source/rottr-rex
           ROTTR_XEX: ${{ github.workspace }}/private-source/decrypted_default.xex
-          ROTTR_NATIVE_BUILD: ${{ github.workspace }}/private-source/rottr-rex/out/build/android-arm64
+          ROTTR_NATIVE_BUILD: ${{ github.workspace }}/private-source/rottr-rex/out/build/android-arm64-ci
           JOBS: "2"
         run: bash android/setup-proot.sh
 
