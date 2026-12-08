@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Rebuilds everything for the Android port from an arm64 Ubuntu proot (or any
-# arm64 Linux with clang-20, cmake, ninja, unzip, a JDK and the Android SDK):
+# Rebuilds everything for Android arm64-v8a from an x86_64 or arm64 Linux host
+# with clang-20, cmake, ninja, unzip, a JDK and the Android SDK:
 #
 #   1. ReXGlue SDK v0.13.1 checkout + patches/rexglue-sdk-android.patch
 #   2. the NDK pieces the wrapper toolchain needs (headers, sysroot, libs)
