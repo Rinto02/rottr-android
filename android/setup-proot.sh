@@ -9,8 +9,8 @@
 #   5. the arm64-v8a cross-build: libmain.so, libSDL3.so and the rex modules
 #   6. android/build/rottr-debug.apk
 #
-# Inputs can be overridden: REXSDK_DIR, ROTTR_PROJECT, ROTTR_XEX, NDK_ZIP,
-# NDK_ROOT, ANDROID_SDK_ROOT, JOBS. The game files and every *.so stay outside
+# Inputs can be overridden: REXSDK_DIR, ROTTR_PROJECT, ROTTR_XEX, ROTTR_NATIVE_BUILD,
+# NDK_ZIP, NDK_ROOT, ANDROID_SDK_ROOT, JOBS. The game files and every *.so stay outside
 # git; only the sources in this repo are read.
 set -euo pipefail
 
@@ -21,7 +21,7 @@ xex=${ROTTR_XEX:-$repo/decrypted_default.xex}
 ndk=${NDK_ROOT:-$HOME/ndk/android-ndk-r29}
 ndk_zip=${NDK_ZIP:-$HOME/downloads/android-ndk-r29-linux.zip}
 jobs=${JOBS:-$(nproc)}
-build=$proj/out/build/android-arm64
+build=${ROTTR_NATIVE_BUILD:-$proj/out/build/android-arm64}
 case "$(uname -m)" in
   x86_64|amd64) host_preset=linux-amd64 ;;
   aarch64|arm64) host_preset=linux-arm64 ;;
@@ -61,7 +61,7 @@ fi
 step "NDK headers, sysroot and runtime libs"
 if [ ! -f "$ndk/build/cmake/android.toolchain.cmake" ] || \
    [ ! -d "$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot" ]; then
-  [ -f "$ndk_zip" ] || { echo "missing $ndk_zip (set NDK_ZIP)" >&2; exit 1; }
+  [ -f "$ndk_zip" ] || { echo "missing $ndk_zip (set NDK_ZIP)"; exit 1; }
   mkdir -p "$HOME/ndk"
   (cd "$HOME/ndk" && unzip -q -o "$ndk_zip" \
      'android-ndk-r29/build/*' 'android-ndk-r29/meta/*' \
@@ -87,7 +87,7 @@ if [ ! -x "$host_tool" ]; then
   (cd "$sdk" && cmake --build "out/build/$host_preset" --config RelWithDebInfo \
                     --target rexglue -j "$jobs")
 fi
-[ -x "$host_tool" ] || { echo "host tool $host_tool was not built" >&2; exit 1; }
+[ -x "$host_tool" ] || { echo "host tool $host_tool was not built"; exit 1; }
 
 step "rottr project + Android overlay"
 if [ ! -f "$proj/rottr_manifest.toml" ]; then
