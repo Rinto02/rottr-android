@@ -24,10 +24,12 @@ Android port of Rise of the Tomb Raider via recompilation. Experimental; not yet
   34, NDK 26.1 in CI. The ReXGlue runtime itself needs API 28 (`iconv` in bionic)
   and a Clang >= 20 NDK (r29 for the cross-build).
 - ReXGlue track (Plan R): codegen is complete and the desktop runtime links and
-  loads (see `docs/REX_LOG.md`). The Android arm64 cross-build is unfinished: it
-  configures with NDK r29 at `android-28` only after applying
-  `patches/rexglue-sdk-android.patch`, then stopped at 82/294 steps. No Android
-  `.so` for `rottr`, no APK, and no device run yet.
+  loads (see `docs/REX_LOG.md`). R5a is done: the Android arm64 cross-build now
+  targets Android for real via `android/proot-android-arm64.toolchain.cmake`
+  (NDK r29, `arm64-v8a`, `android-28`) plus `patches/rexglue-sdk-android.patch`,
+  and `librexbase.so` links for arm64 with bionic-only dependencies in
+  `~/rexglue-sdk/out/android-arm64`. Still open: every other module, the `rottr`
+  executable, the APK, and any device run.
 - Graphics backend: game D3D9 (`D3D9LTCG`) -> DXVK d3d9 -> Vulkan. Only the
   dispatch skeleton exists (`runtime/src/graphics/d3d9_dispatch.cpp`).
 - Test / run steps: 13 ctest binaries; `XEX=/abs/decrypted_default.xex ctest

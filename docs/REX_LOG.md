@@ -110,3 +110,70 @@ build reached 82/294 steps before the session ended. The `rottr` executable did
 NOT link, no APK exists, and nothing ran on a device. Next:
 finish the link, then the SDL3 Android window/input and Vulkan presentation
 work and the APK.
+
+## R5a done (2026-12-08): real Android target inside proot
+
+The old `android/proot-android-arm64.toolchain.cmake` set
+`CMAKE_SYSTEM_NAME Linux` and only borrowed the NDK sysroot, so CMake believed
+the target was glibc Linux: SDL3 configured its X11/Wayland backends from host
+pkg-config, and `librexapp`/`rexgpu` linked host `x11-xcb` and `wayland-client`.
+It is now a wrapper that sets `CMAKE_ANDROID_NDK`, `ANDROID_ABI=arm64-v8a`,
+`ANDROID_PLATFORM=android-28`, `ANDROID_STL=c++_static`, then includes the NDK's
+`build/cmake/android.toolchain.cmake` so CMake itself sets
+`CMAKE_SYSTEM_NAME Android`. The NDK's `toolchains/llvm/prebuilt/linux-x86_64/bin`
+is not shipped and could not be run anyway, so it is a symlink farm to the
+proot's `clang-20`/`llvm-*-20`; only the NDK's headers, libs, `build/cmake` and
+`meta` are used.
+
+Four fixes were needed on top, all in `patches/rexglue-sdk-android.patch`
+(11 files now; `git apply --check -R` passes against the patched tree):
+
+1. `src/gpu/CMakeLists.txt`: `pkg_check_modules(x11-xcb wayland-client)` ran on
+   Android too (`if (NOT WIN32 AND NOT APPLE)`); now `AND NOT ANDROID`.
+2. `CMakeLists.txt` (platform detection): `ANDROID` matched the
+   `elseif (UNIX AND NOT APPLE)` branch and picked `REX_PLATFORM=linux-arm64`,
+   so the cross build wrote its bionic `librex*.so` over the host's files in
+   `out/linux-arm64`. New `ANDROID` branch sets `android-arm64` / output
+   `out/android-arm64`.
+3. `src/filesystem/host_file_posix.cpp`: bionic declares `renameat2` only from
+   API 30; Android issues `syscall(__NR_renameat2, ...)` directly.
+4. `cmake/rexglue_project.cmake`: codegen used
+   `$<TARGET_FILE:rex::rexglue>`, i.e. the *cross-built* executable, which
+   cannot run on the host. New `REXGLUE_HOST_TOOL` cache variable lets a cross
+   build name the host tool.
+
+Local toolchain prerequisites, all outside the repo: `ld.lld` in `/usr/local/bin`
+(the proot only ships `ld.lld-20`, and clang resolves `-fuse-ld=lld` by name),
+the NDK `libatomic.a`/`libunwind.a` dir added with `-L`, and
+`--unwindlib=libunwind` on the link line so libc++abi's `_Unwind_*` resolve.
+
+Configure command used here:
+
+```
+cmake -S ~/rottr-rex -B ~/rottr-rex/out/build/android-arm64 -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE=$HOME/workspace/rottr/android/proot-android-arm64.toolchain.cmake \
+  -DCMAKE_BUILD_TYPE=Release -DREXSDK_DIR=$HOME/rexglue-sdk \
+  -DREXGLUE_HOST_TOOL=$HOME/rexglue-sdk/out/linux-arm64/RelWithDebInfo/rexgluerd
+```
+
+Results (commands and their real output, 2026-12-08):
+
+- SDL3 summary: `Platform: Android-1`, `64-bit: TRUE`,
+  `Compiler: /usr/bin/clang-20`, and `SDL_ALSA`, `SDL_PIPEWIRE`,
+  `SDL_PULSEAUDIO`, `SDL_WAYLAND`, `SDL_X11` all `OFF`. No `x11-xcb` or
+  `wayland-client` pkg-config lookup appears in the configure log.
+- `grep -c aarch64-linux-gnu .../build.ninja` -> `0`.
+- `ninja rexbase` -> `[82/82] Linking CXX shared library
+  /root/rexglue-sdk/out/android-arm64/librexbase.so`, exit 0. 40,064,488 bytes,
+  ELF64 AArch64. `readelf -d` NEEDED: `libdl.so`, `liblog.so`, `libm.so`,
+  `libc.so` only (no `libc.so.6`, no `libstdc++.so.6`, no `libc++_shared.so`).
+
+Not done, still open: nothing else in the runtime links (the `rottr` executable,
+`rexgpu`, `rexui`, SDL3 itself only configured), there is still no APK, and
+nothing has run on a device. The cross-built `rexglue` executable is bionic and
+cannot run in proot, which is exactly why `REXGLUE_HOST_TOOL` exists; the host
+binary to use is `out/linux-arm64/RelWithDebInfo/rexgluerd`. The top-level
+`out/linux-arm64/*.so`/`*.a` that the first (wrong-platform) cross build
+overwrote were bionic leftovers and were moved to
+`out/stale-linux-arm64-bionic/`; host outputs live in that directory's
+`Debug/`, `RelWithDebInfo/` and `Release/` subfolders.

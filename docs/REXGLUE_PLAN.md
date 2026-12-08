@@ -82,3 +82,14 @@ Done when (paste the output):
 - `grep -c aarch64-linux-gnu ~/rottr-rex/out/build/android-arm64/build.ninja` prints 0;
 - `ninja rexbase` makes `librexbase.so` and `readelf -d` on it lists only bionic libs
   (`libc.so libm.so libdl.so liblog.so`), not `libc.so.6`/`libstdc++.so.6`.
+
+**Done 2026-12-08** in proot (see `docs/REX_LOG.md`, R5a): SDL3 reports
+`Platform: Android-1` with ALSA/PipeWire/PulseAudio/Wayland/X11 all OFF; the
+glibc-path count is 0; `ninja rexbase` links `librexbase.so` (ELF64 AArch64,
+NEEDED `libdl.so liblog.so libm.so libc.so`). `android/proot-android-arm64.toolchain.cmake`
+is the wrapper toolchain (targets Android through the NDK's own toolchain, with
+the NDK `bin` directory symlinked to the proot's clang-20). Four further SDK
+fixes went into `patches/rexglue-sdk-android.patch`: no X11/wayland pkg-config
+on Android, `REX_PLATFORM=android-arm64` and a separate `out/android-arm64`
+output dir, `renameat2` via syscall, and `REXGLUE_HOST_TOOL` so a cross build
+runs the host codegen tool instead of its own bionic `rexglue`.

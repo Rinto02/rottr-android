@@ -1,12 +1,60 @@
-# ReXGlue SDK v0.13.1 — WIP Android (arm64-v8a) build fixes
+# ReXGlue SDK v0.13.1 — WIP Android (arm64-v8a) cross-build fixes
 #
 # Apply from the SDK checkout root:
 #   git apply /path/to/patches/rexglue-sdk-android.patch
 #
-# Status 2026-12-08: these make rexbase and the kernel objects compile with
-# NDK r29 / android-28, but the cross-build was stopped before linking, so the
-# runtime has NOT been built or run on a device. Desktop builds are unaffected.
-
+# Status 2026-12-08 (R5a): configures and builds `librexbase.so` for
+# arm64-v8a / android-28 with the proot toolchain; nothing links for the
+# executable and nothing has run on a device yet. Desktop builds are
+# unaffected (every change is guarded by REX_PLATFORM_ANDROID / ANDROID).
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c405272b..00b3b159 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -183,6 +183,14 @@ if (WIN32)
+   else ()
+     message(FATAL_ERROR "Unsupported Windows architecture: ${REX_TARGET_PROCESSOR}")
+   endif ()
++elseif (ANDROID)
++  # Separate output dir from the desktop build: Android modules are bionic and
++  # must never overwrite the host's librex*.so next to the rexglue binary.
++  if (REX_TARGET_PROCESSOR MATCHES "aarch64|ARM64|arm64")
++    set(REX_PLATFORM "android-arm64")
++  else ()
++    set(REX_PLATFORM "android-${REX_TARGET_PROCESSOR}")
++  endif ()
+ elseif (UNIX AND NOT APPLE)
+   if (REX_TARGET_PROCESSOR MATCHES "AMD64|x86_64")
+     set(REX_PLATFORM "linux-amd64")
+diff --git a/cmake/rexglue_project.cmake b/cmake/rexglue_project.cmake
+index 8bba6f69..f9a544b9 100644
+--- a/cmake/rexglue_project.cmake
++++ b/cmake/rexglue_project.cmake
+@@ -94,14 +94,23 @@ macro (rexglue_project name)
+   if (REXGLUE_RECOMP_MAX_FILE_SIZE)
+     set(_rexglue_codegen_max_file_size MAX_FILE_SIZE "${REXGLUE_RECOMP_MAX_FILE_SIZE}")
+   endif ()
++  # Cross builds (e.g. Android arm64) build rexglue for the target, which cannot
++  # run on the host. Name the host tool with REXGLUE_HOST_TOOL so codegen still
++  # runs and the target's rexglue executable is not a build dependency.
++  if (REXGLUE_HOST_TOOL)
++    set(_rexglue_codegen_tool "${REXGLUE_HOST_TOOL}")
++  else ()
++    set(_rexglue_codegen_tool $<TARGET_FILE:rex::rexglue>)
++  endif ()
+   rexglue_add_codegen(
+     ${name}_codegen
+     MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/${name}_manifest.toml"
+     OUTPUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${_rexglue_project_OUTPUT_DIR}"
+     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+-    TOOL $<TARGET_FILE:rex::rexglue> ${_rexglue_codegen_max_file_size}
++    TOOL ${_rexglue_codegen_tool} ${_rexglue_codegen_max_file_size}
+     SOURCES ${REXGLUE_ENTRYPOINT_GENERATED_SOURCES}
+   )
++  unset(_rexglue_codegen_tool)
+ 
+   # Include DLL module shared library targets if codegen has generated them
+   if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_rexglue_project_OUTPUT_DIR}/dll_targets.cmake")
 diff --git a/include/rex/platform.h b/include/rex/platform.h
 index e86a6af2..e782b203 100644
 --- a/include/rex/platform.h
@@ -443,3 +491,53 @@ index 7b519777..1f4d2841 100644
 +
 +}  // namespace rex
 +#endif
+diff --git a/src/filesystem/host_file_posix.cpp b/src/filesystem/host_file_posix.cpp
+index 9a80b9a8..c822d2b2 100644
+--- a/src/filesystem/host_file_posix.cpp
++++ b/src/filesystem/host_file_posix.cpp
+@@ -11,6 +11,10 @@
+ #include <sys/stat.h>
+ #include <unistd.h>
+ 
++#if defined(__ANDROID__)
++#include <sys/syscall.h>
++#endif
++
+ #include <rex/chrono.h>
+ #include <rex/platform.h>
+ #include <rex/filesystem/file_system_error.h>
+@@ -55,9 +59,19 @@ int MoveReplace(const std::filesystem::path& from, const std::filesystem::path&
+ 
+ int MoveNoReplace(const std::filesystem::path& from, const std::filesystem::path& to) {
+ #if defined(__linux__)
++#if defined(__ANDROID__)
++  // bionic only declares renameat2() from API 30 on; the syscall has existed
++  // since Linux 3.15, so issue it directly.
++  const int moved = static_cast<int>(syscall(__NR_renameat2, AT_FDCWD, from.c_str(), AT_FDCWD,
++                                             to.c_str(), RENAME_NOREPLACE));
++  if (moved == 0) {
++    return 0;
++  }
++#else
+   if (renameat2(AT_FDCWD, from.c_str(), AT_FDCWD, to.c_str(), RENAME_NOREPLACE) == 0) {
+     return 0;
+   }
++#endif
+   if (!NoNativeExclusiveMove(errno)) {
+     return errno;
+   }
+diff --git a/src/gpu/CMakeLists.txt b/src/gpu/CMakeLists.txt
+index ce26b833..3123e7a8 100644
+--- a/src/gpu/CMakeLists.txt
++++ b/src/gpu/CMakeLists.txt
+@@ -16,7 +16,9 @@ target_include_directories(
+ )
+ rexglue_add_version_resource(rexgpu DESCRIPTION "ReXGlue graphics")
+ 
+-if (NOT WIN32 AND NOT APPLE)
++if (NOT WIN32 AND NOT APPLE AND NOT ANDROID)
++  # X11/wayland surface support: desktop only. Android presents through
++  # ANativeWindow, and bionic has no pkg-config X11 libs.
+   find_package(PkgConfig REQUIRED)
+   pkg_check_modules(X11_XCB REQUIRED x11-xcb)
+   pkg_check_modules(WAYLAND REQUIRED wayland-client)
