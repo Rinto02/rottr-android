@@ -15,7 +15,7 @@
     <uses-feature
         android:name="android.hardware.vulkan.version"
         android:version="0x00400000"
-        android:required="true" />
+        android:required="false" />
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />
@@ -34,7 +34,7 @@
         <activity
             android:name="org.libsdl.app.SDLActivity"
             android:alwaysRetainTaskState="true"
-            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:configChanges="layoutDirection|locale|fontScale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:exported="true"
             android:label="Rise Recompiled"
             android:launchMode="singleInstance"
