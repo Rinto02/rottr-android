@@ -79,7 +79,7 @@ done
 res=$(clang-20 -print-resource-dir)
 mkdir -p "$res/lib/linux"
 builtins=$(echo "$ndk"/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/*/lib/linux/libclang_rt.builtins-aarch64-android.a)
-[ -f "$builtins" ] && cp -f "$builtins" "$res/lib/linux/"
+[ -f "$builtins" ] && sudo cp -f "$builtins" "$res/lib/linux/"
 
 step "host rexglue tool"
 if [ ! -x "$host_tool" ]; then
