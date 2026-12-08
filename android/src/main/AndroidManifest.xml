@@ -1,16 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The APK ships no game data: the user supplies a decrypted default.xex in
-     the app's files directory. No permissions are needed to read it. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- The APK ships no game data. The game is read from /storage/emulated/0/ROTTR/
+     (rottr.iso), which needs all-files access. No title update is mounted. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.rottr.android"
+    android:versionCode="1"
+    android:versionName="0.1">
+
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />
+
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <!-- Vulkan is used by the Xenos graphics driver. -->
+    <uses-feature
+        android:name="android.hardware.vulkan.version"
+        android:version="0x00400000"
+        android:required="true" />
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.gamepad"
+        android:required="false" />
 
     <application
         android:allowBackup="false"
+        android:debuggable="true"
+        android:hardwareAccelerated="true"
         android:label="Rise Recompiled"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
+        <!-- SDL3's Java activity loads libSDL3.so and libmain.so and calls SDL_main. -->
         <activity
-            android:name=".MainActivity"
+            android:name="org.libsdl.app.SDLActivity"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:exported="true"
+            android:label="Rise Recompiled"
+            android:launchMode="singleInstance"
+            android:preferMinimalPostProcessing="true"
             android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

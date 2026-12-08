@@ -177,3 +177,51 @@ binary to use is `out/linux-arm64/RelWithDebInfo/rexgluerd`. The top-level
 overwrote were bionic leftovers and were moved to
 `out/stale-linux-arm64-bionic/`; host outputs live in that directory's
 `Debug/`, `RelWithDebInfo/` and `Release/` subfolders.
+
+## R5b: libmain.so and the debug APK (2026-12-08, arm64 host)
+
+The game program is now an Android shared library. `android/project/main.cpp`
+includes `<SDL3/SDL_main.h>` on Android, which renames `main` to `SDL_main` and
+exports it; `android/project/CMakeLists.txt` builds the executable `rottr`
+elsewhere and `libmain.so` for `ANDROID`, linked against `SDL3::SDL3-shared`,
+the rex modules and `log` (the logcat mirror).
+
+Proof (`llvm-nm-20 -D`, `llvm-readelf-20 -d` on
+`~/rottr-rex/out/build/android-arm64/libmain.so`):
+
+```
+0000000000b160a0 T SDL_main
+NEEDED: libSDL3.so liblog.so librexxam.so librexxbdm.so librexapp.so
+        librexkernel.so librexppc.so librexbase.so libm.so libdl.so libc.so
+```
+
+No `libc.so.6`, `libstdc++` or `libc++_shared`. 58,377,976 bytes, ELF64 AArch64,
+DYN.
+
+On first run the app sets `app.root` from SDL's internal storage path, sets
+`title.game_root` to `/storage/emulated/0/ROTTR/rottr.iso` (or the first `*.iso`
+in that folder) and leaves `title.update_root` empty, so the base game only is
+used. It mirrors the ReXGlue log to logcat under the tag `rottr`.
+
+The APK uses SDL3's Java glue verbatim (`org.libsdl.app.*` from
+`thirdparty/sdl3/android-project`) and `android:name="org.libsdl.app.SDLActivity"`;
+`MainActivity.kt`/`NativeBridge.kt` are gone. `android/build-apk.sh` does
+aapt2 link -> javac -> d8 -> zip -> zipalign -> apksigner with the Android debug
+key. Built APK:
+
+```
+android/build/rottr-debug.apk  76,470,045 bytes
+package com.rottr.android  versionCode 1  minSdk 28  targetSdk 34
+uses-permission android.permission.MANAGE_EXTERNAL_STORAGE
+launchable-activity org.libsdl.app.SDLActivity
+lib/arm64-v8a/: libmain.so + libSDL3.so + all 16 librex*.so + libTracyClient.so
+```
+
+Host quirk: the SDK's `aapt2`/`zipalign` are x86_64; the distro arm64 builds
+(`/usr/bin/aapt2`, `/usr/bin/zipalign`) are used, while `d8`/`apksigner` run
+from the SDK because they are Java wrappers. `aapt2` 2.19 also requires the
+`package` attribute in the manifest.
+
+Not done: nothing has been installed or run on a device. The window, Vulkan
+presentation and guest boot are unverified; the APK is only proven to build,
+have the right manifest and signatures, and contain the arm64 libraries.

@@ -158,3 +158,12 @@ The user keeps the game on shared storage:
   (apply `default.xexp` to `default.xex` using the SDK's patch code, write the
   result), recompile that, and mount the update folder. Report the SDK functions
   used and the new function count before any claim.
+
+**Done 2026-12-08 (build side):** `libmain.so` links for arm64-v8a with an
+exported `SDL_main` and only SDL3/ReXGlue/bionic dependencies
+(`docs/REX_LOG.md`, R5b). The APK is SDL3's `SDLActivity` plus the 18 arm64
+libraries, minSdk 28, `MANAGE_EXTERNAL_STORAGE`; the game root is
+`/storage/emulated/0/ROTTR/rottr.iso` and `title.update_root` stays empty. Built
+by `bash android/build-apk.sh` (and end-to-end by `bash android/setup-proot.sh`)
+to `android/build/rottr-debug.apk`, 76,470,045 bytes, signed with the debug key.
+Device install/run (window, Vulkan, first game log) is still unverified.

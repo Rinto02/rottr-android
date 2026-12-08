@@ -1,37 +1,30 @@
 // Android app module for rottr-android.
 //
-// librottr_android.so is built from ../CMakeLists.txt with the NDK and exposes
-// the JNI bridge in runtime/src/android/jni_bridge.cpp. CI builds this module
-// (see .github/workflows/build.yml) and uploads the debug APK.
+// The native code is NOT built by Gradle: libmain.so (the recompiled game) and
+// the ReXGlue modules are cross-built for arm64-v8a by android/setup-proot.sh
+// and packed by android/build-apk.sh. This module documents the same app for a
+// Gradle build: drop the .so files into android/libs/arm64-v8a/ first.
 plugins {
     id 'com.android.application' version '8.5.2'
-    id 'org.jetbrains.kotlin.android' version '1.9.24'
 }
 
 android {
     namespace 'com.rottr.android'
     compileSdk 34
-    ndkVersion '26.1.10909125'
 
     defaultConfig {
         applicationId 'com.rottr.android'
-        minSdk 24
+        minSdk 28
         targetSdk 34
         versionCode 1
         versionName '0.1'
         ndk { abiFilters 'arm64-v8a' }
-        externalNativeBuild {
-            cmake {
-                cppFlags '-std=c++17'
-                arguments '-DROTTR_BUILD_ANDROID=ON', '-DANDROID_STL=c++_shared'
-            }
-        }
     }
 
-    externalNativeBuild {
-        cmake {
-            path file('../CMakeLists.txt')
-            version '3.22.1'
+    sourceSets {
+        main {
+            // Populated by android/build-apk.sh, git-ignored (*.so).
+            jniLibs.srcDirs = ['libs']
         }
     }
 
@@ -44,5 +37,4 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = '17' }
 }
