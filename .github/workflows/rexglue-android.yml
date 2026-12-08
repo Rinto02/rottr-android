@@ -22,6 +22,15 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check private repository credential
+        env:
+          ROTTR_PPC_TOKEN: ${{ secrets.ROTTR_PPC_TOKEN }}
+        run: |
+          test -n "$ROTTR_PPC_TOKEN" || {
+            echo "::error::Create repository secret ROTTR_PPC_TOKEN with Contents read/write access to Rinto02/ROTTR-PPC"
+            exit 1
+          }
+
       - name: Checkout private generated ReXGlue project
         uses: actions/checkout@v4
         with:
@@ -57,6 +66,8 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "AAPT2=$(command -v aapt2)" >> "$GITHUB_ENV"
+          echo "ZIPALIGN=$(command -v zipalign)" >> "$GITHUB_ENV"
 
       - name: Prepare NDK r29 sysroot for ARM64 host build
         run: |
@@ -64,7 +75,7 @@ jobs:
           curl -fL --retry 3 \
             https://dl.google.com/android/repository/android-ndk-r29-linux.zip \
             -o "$HOME/downloads/android-ndk-r29-linux.zip"
-          unzip -Z1 "$HOME/downloads/android-ndk-r29-linux.zip" | head -5
+          unzip -Z1 "$HOME/downloads/android-ndk-r29-linux.zip" >/dev/null
 
       - name: Point generated manifest at private XEX checkout
         env:
@@ -89,16 +100,8 @@ jobs:
           ROTTR_PROJECT: ${{ github.workspace }}/private-source/rottr-rex
           ROTTR_XEX: ${{ github.workspace }}/private-source/decrypted_default.xex
           ROTTR_NATIVE_BUILD: ${{ github.workspace }}/private-source/rottr-rex/out/build/android-arm64
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
-          NDK_ROOT: ${{ runner.temp }}/ndk/android-ndk-r29
-          NDK_ZIP: ${{ runner.temp }}/downloads/android-ndk-r29-linux.zip
-          AAPT2: /usr/bin/aapt2
-          ZIPALIGN: /usr/bin/zipalign
           JOBS: "2"
-        run: |
-          mkdir -p "$(dirname "$NDK_ZIP")"
-          cp "$HOME/downloads/android-ndk-r29-linux.zip" "$NDK_ZIP"
-          bash android/setup-proot.sh
+        run: bash android/setup-proot.sh
 
       - name: Verify APK contents and signature
         run: |
