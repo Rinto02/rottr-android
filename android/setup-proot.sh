@@ -34,7 +34,7 @@ exec > >(tee -a "$log") 2>&1
 
 step "prerequisites"
 for tool in clang-20 clang++-20 ld.lld-20 llvm-ar-20 llvm-ranlib-20 llvm-strip-20 \
-            cmake ninja git unzip java keytool; do
+            cmake ninja git unzip java keytool ccache; do
   command -v "$tool" > /dev/null || { echo "missing $tool" >&2; exit 1; }
 done
 # clang resolves -fuse-ld=lld by name; Ubuntu only ships ld.lld-20.
@@ -81,8 +81,11 @@ cmake -S "$proj" -B "$build" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$repo/android/proot-android-arm64.toolchain.cmake" \
   -DCMAKE_BUILD_TYPE=Release \
   -DREXSDK_DIR="$sdk" \
-  -DREXGLUE_HOST_TOOL="$host_tool"
+  -DREXGLUE_HOST_TOOL="$host_tool" \
+  -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+  -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 cmake --build "$build" -j "$jobs"
+ccache --show-stats
 
 step "debug APK"
 bash "$repo/android/build-apk.sh"
