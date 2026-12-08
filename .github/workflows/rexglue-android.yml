@@ -14,7 +14,7 @@ jobs:
   build:
     # The existing Android toolchain deliberately runs the ReXGlue host tools
     # natively and cross-compiles only the game/runtime to arm64-v8a.
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
       - name: Checkout public Android project
@@ -44,19 +44,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build git unzip wget curl zip \
-            openjdk-17-jdk-headless android-sdk-build-tools
+            openjdk-17-jdk-headless
           wget -q https://apt.llvm.org/llvm.sh -O /tmp/llvm.sh
           sudo bash /tmp/llvm.sh 20
           sudo apt-get install -y clang-20 clang-tools-20 lld-20 llvm-20
-          for tool in aapt2 zipalign; do
-            command -v "$tool" >/dev/null || {
-              echo "::error::Ubuntu ARM64 package did not provide $tool"
-              exit 1
-            }
-          done
           clang-20 --version
           cmake --version
-          aapt2 version
 
       - name: Install Android SDK Java tools
         uses: android-actions/setup-android@v3
@@ -66,8 +59,6 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "AAPT2=$(command -v aapt2)" >> "$GITHUB_ENV"
-          echo "ZIPALIGN=$(command -v zipalign)" >> "$GITHUB_ENV"
 
       - name: Prepare NDK r29 sysroot for ARM64 host build
         run: |
