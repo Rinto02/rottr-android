@@ -93,3 +93,35 @@ fixes went into `patches/rexglue-sdk-android.patch`: no X11/wayland pkg-config
 on Android, `REX_PLATFORM=android-arm64` and a separate `out/android-arm64`
 output dir, `renameat2` via syscall, and `REXGLUE_HOST_TOOL` so a cross build
 runs the host codegen tool instead of its own bionic `rexglue`.
+
+## R5b. First run on the phone (2026-12-08) and the APK
+
+Proven on the phone (Termux, not proot, files copied to `~/rr`):
+`LD_LIBRARY_PATH=$PWD ./rottr --help` loads all 12 SDK modules (rexfilesystem,
+rexhid, rexapu, rexui, rexgpu, rexxam, rexxbdm, rexkernel, rexapu-sdl3,
+rexhid-sdl3, rexui-sdl3, rexgpu-xenos-vulkan), raises the file limit, then stops:
+`SDL: failed to init events subsystem: Application didn't initialize properly, did
+you include SDL_main.h`. That is expected: SDL on Android must be started by its
+Java activity, not by a plain executable. So the Android build links and starts;
+it has NOT run any game code.
+
+Next, for the agent (proot, then APK build):
+1. Build the game program as a shared library `libmain.so` that exports `SDL_main`
+   (include `<SDL3/SDL_main.h>` in the file that defines `main`; on Android build
+   the `rottr` target as SHARED/MODULE named `main`), linked against `libSDL3.so`
+   and the `librex*.so`. Done when `readelf -d libmain.so` lists only those and
+   bionic libs and `nm -D libmain.so | grep SDL_main` shows the symbol.
+2. APK: use SDL3's own Java glue (`thirdparty/sdl3/android-project`: `SDLActivity`,
+   `SDLSurface`, ...) as the Activity; replace the old `NativeBridge`/`MainActivity`
+   (they load `rottr_android`, which no longer exists). Package all `.so` into
+   `jniLibs/arm64-v8a/` (local only, never commit). minSdk 28.
+3. Game files: the program needs the game root folder. Use
+   `/storage/emulated/0/ROTTR/` with `MANAGE_EXTERNAL_STORAGE` (all-files access) or
+   an app-private folder the user fills with a file manager; log the path it uses.
+   The folder holds `default.xex` (the original, not the decrypted file, if the SDK
+   needs it - check the log) and the game data. Never bundle game files in the APK.
+4. Build the APK locally (Termux has gradle/aapt2) or with CI using the `.so` files
+   as an uploaded artifact; never commit `.so` or game data.
+
+Done when: the APK installs, opens a window, and the app log shows the SDK
+starting and the first game log lines. Report the log. Nothing boots until then.
