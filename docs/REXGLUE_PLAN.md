@@ -125,3 +125,20 @@ Next, for the agent (proot, then APK build):
 
 Done when: the APK installs, opens a window, and the app log shows the SDK
 starting and the first game log lines. Report the log. Nothing boots until then.
+
+### Game file locations on the phone (decided 2026-12-08)
+
+The user keeps the game on shared storage:
+- `/storage/emulated/0/ROTTR/rottr.iso` (7.30 GB, GDFX disc image) -> `title.game_root`
+  (the app picks the first `*.iso` in `/storage/emulated/0/ROTTR/` if `rottr.iso` is absent).
+- `/storage/emulated/0/ROTTR/tu00000003_00000000` (656 MB, one file) is the title
+  update package. `title.update_root` is documented as a FOLDER, so extract it once:
+  `rexglue vfs dump /storage/emulated/0/ROTTR/tu00000003_00000000 /storage/emulated/0/ROTTR/update`
+  and set `title.update_root=/storage/emulated/0/ROTTR/update`. If `vfs dump` rejects
+  the file, report its exact message; do not guess.
+- The app needs all-files access (`MANAGE_EXTERNAL_STORAGE`) to read `/storage/emulated/0/ROTTR/`.
+- Before the APK: prove the SDK can read the ISO in proot (shared storage is
+  `/sdcard` or `/storage/emulated/0` there if bound; else copy a test):
+  `rexgluerd vfs dump /storage/emulated/0/ROTTR/rottr.iso ~/iso-test` must print the
+  container type (GDFX), node count and total size. Report that output.
+- Never copy these files into the repo or the APK. The repo `.gitignore` already ignores them.
