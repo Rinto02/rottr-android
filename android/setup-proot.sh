@@ -2,12 +2,10 @@
 # Rebuilds everything for Android arm64-v8a from an x86_64 or arm64 Linux host
 # with clang-20, cmake, ninja, unzip, a JDK and the Android SDK:
 #
-#   1. ReXGlue SDK v0.13.1 checkout + patches/rexglue-sdk-android.patch
-#   2. the NDK pieces the wrapper toolchain needs (headers, sysroot, libs)
-#   3. the host `rexglue` tool that codegen runs
-#   4. the rottr project (init + the Android overlay in android/project/)
-#   5. the arm64-v8a cross-build: libmain.so, libSDL3.so and the rex modules
-#   6. android/build/rottr-debug.apk
+# The Docker image supplies the pinned SDK, NDK, LLVM toolchain, Android patch,
+# and prebuilt host rexglue codegen executable. This script only initializes
+# the private game project, applies the Android overlay, cross-builds arm64-v8a,
+# and packages android/build/rottr-debug.apk.
 #
 # Inputs can be overridden: REXSDK_DIR, ROTTR_PROJECT, ROTTR_XEX, ROTTR_NATIVE_BUILD,
 # NDK_ROOT, ANDROID_SDK_ROOT, JOBS. The game files and every *.so stay outside
