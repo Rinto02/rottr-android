@@ -1,0 +1,133 @@
+name: ReXGlue Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rottr-android-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # The existing Android toolchain deliberately runs the ReXGlue host tools
+    # natively and cross-compiles only the game/runtime to arm64-v8a.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    steps:
+      - name: Checkout public Android project
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout private generated ReXGlue project
+        uses: actions/checkout@v4
+        with:
+          repository: Rinto02/ROTTR-PPC
+          ref: main
+          token: ${{ secrets.ROTTR_PPC_TOKEN }}
+          path: private-source
+          persist-credentials: false
+
+      - name: Install ARM64 host toolchain and APK utilities
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build git unzip wget curl zip \
+            openjdk-17-jdk-headless android-sdk-build-tools
+          wget -q https://apt.llvm.org/llvm.sh -O /tmp/llvm.sh
+          sudo bash /tmp/llvm.sh 20
+          sudo apt-get install -y clang-20 clang-tools-20 lld-20 llvm-20
+          for tool in aapt2 zipalign; do
+            command -v "$tool" >/dev/null || {
+              echo "::error::Ubuntu ARM64 package did not provide $tool"
+              exit 1
+            }
+          done
+          clang-20 --version
+          cmake --version
+          aapt2 version
+
+      - name: Install Android SDK Java tools
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform and build-tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: Prepare NDK r29 sysroot for ARM64 host build
+        run: |
+          mkdir -p "$HOME/downloads"
+          curl -fL --retry 3 \
+            https://dl.google.com/android/repository/android-ndk-r29-linux.zip \
+            -o "$HOME/downloads/android-ndk-r29-linux.zip"
+          unzip -Z1 "$HOME/downloads/android-ndk-r29-linux.zip" | head -5
+
+      - name: Point generated manifest at private XEX checkout
+        env:
+          ROTTR_PROJECT: ${{ github.workspace }}/private-source/rottr-rex
+        run: |
+          test -f "$ROTTR_PROJECT/generated/decrypted_default/sources.cmake"
+          test -f "$GITHUB_WORKSPACE/private-source/decrypted_default.xex"
+          python3 - "$ROTTR_PROJECT/rottr_manifest.toml" <<'PY'
+          import pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          text = path.read_text()
+          text = text.replace(
+              'file_path = "../../mnt/downloads/workspace/rottr/decrypted_default.xex"',
+              'file_path = "../decrypted_default.xex"',
+          )
+          path.write_text(text)
+          PY
+          grep -n 'file_path\|out_directory_path' "$ROTTR_PROJECT/rottr_manifest.toml"
+
+      - name: Build ReXGlue runtime and APK
+        env:
+          ROTTR_PROJECT: ${{ github.workspace }}/private-source/rottr-rex
+          ROTTR_XEX: ${{ github.workspace }}/private-source/decrypted_default.xex
+          ROTTR_NATIVE_BUILD: ${{ github.workspace }}/private-source/rottr-rex/out/build/android-arm64
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
+          NDK_ROOT: ${{ runner.temp }}/ndk/android-ndk-r29
+          NDK_ZIP: ${{ runner.temp }}/downloads/android-ndk-r29-linux.zip
+          AAPT2: /usr/bin/aapt2
+          ZIPALIGN: /usr/bin/zipalign
+          JOBS: "2"
+        run: |
+          mkdir -p "$(dirname "$NDK_ZIP")"
+          cp "$HOME/downloads/android-ndk-r29-linux.zip" "$NDK_ZIP"
+          bash android/setup-proot.sh
+
+      - name: Verify APK contents and signature
+        run: |
+          APK=android/build/rottr-debug.apk
+          test -s "$APK"
+          apksigner verify --verbose --print-certs "$APK"
+          zipalign -c -v 4 "$APK"
+          unzip -lv "$APK" | awk '
+            $NF == "resources.arsc" {
+              found = 1
+              if ($2 != "Stored") bad = 1
+            }
+            END { exit !(found && !bad) }
+          '
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libmain.so'
+          ls -lh "$APK"
+
+      - name: Publish APK to private ROTTR-PPC release
+        env:
+          GH_TOKEN: ${{ secrets.ROTTR_PPC_TOKEN }}
+        run: |
+          test -n "$GH_TOKEN" || {
+            echo "::error::Add ROTTR_PPC_TOKEN with Contents read/write access to Rinto02/ROTTR-PPC"
+            exit 1
+          }
+          tag="android-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" android/build/rottr-debug.apk \
+            --repo Rinto02/ROTTR-PPC \
+            --prerelease \
+            --title "ROTTR Android debug APK (run ${GITHUB_RUN_NUMBER})" \
+            --notes "Automated arm64-v8a debug APK from Rinto02/rottr-android commit ${GITHUB_SHA}. Experimental: device install, Vulkan presentation and game boot are not verified."
+          gh release view "$tag" --repo Rinto02/ROTTR-PPC
