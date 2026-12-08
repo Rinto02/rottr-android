@@ -9,7 +9,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 native=${ROTTR_NATIVE_BUILD:-$HOME/rottr-rex/out/build/android-arm64}
 sdk=${ANDROID_SDK_ROOT:-/opt/android-sdk}
-bt=$sdk/build-tools/34.0.0
+bt=$sdk/build-tools/36.0.0
 # minSdk 28, targetSdk 36, compiled against the highest installed platform.
 min_sdk=28
 target_sdk=36
