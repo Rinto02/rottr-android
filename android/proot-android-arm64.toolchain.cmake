@@ -29,19 +29,32 @@ set(CMAKE_CXX_COMPILER_TARGET "${TRIPLE}")
 set(CMAKE_SYSROOT "${NDK_LLVM}/sysroot")
 
 # libc++ from the NDK sysroot, compiler-rt builtins from the NDK, lld as linker.
-file(GLOB _BUILTINS "${NDK_LLVM}/lib/clang/*/lib/linux/libclang_rt.builtins-aarch64-android.a")
-list(GET _BUILTINS 0 BUILTINS_LIB)
+# The proot clang looks for compiler-rt in ITS resource dir. One-time setup (see
+# docs/REXGLUE_PLAN.md): copy the NDK builtins there, named as the driver expects:
+#   RES=$(clang-20 -print-resource-dir); mkdir -p $RES/lib/linux
+#   cp ~/ndk/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/*/lib/linux/libclang_rt.builtins-aarch64-android.a $RES/lib/linux/
+file(GLOB _UNWIND "${NDK_LLVM}/lib/clang/*/lib/linux/aarch64/libunwind.a")
+file(GLOB _ATOMIC "${NDK_LLVM}/lib/clang/*/lib/linux/aarch64/libatomic.a")
+set(_extra "")
+if (_UNWIND)
+  list(GET _UNWIND 0 _u)
+  string(APPEND _extra " ${_u}")
+endif ()
+if (_ATOMIC)
+  list(GET _ATOMIC 0 _a)
+  string(APPEND _extra " ${_a}")
+endif ()
 set(_common "-stdlib=libc++ -D__ANDROID_API__=${ANDROID_API} -fPIC")
 set(CMAKE_C_FLAGS_INIT   "${_common}")
 set(CMAKE_CXX_FLAGS_INIT "${_common} -nostdinc++ -isystem ${NDK_LLVM}/sysroot/usr/include/c++/v1")
-set(_ld "-fuse-ld=lld -rtlib=compiler-rt --unwindlib=none -static-libstdc++ -Wl,--build-id=sha1 -Wl,--no-rosegment -Wl,-z,max-page-size=16384")
+set(_ld "-fuse-ld=lld -rtlib=compiler-rt --unwindlib=none -Wl,--build-id=sha1 -Wl,--no-rosegment -Wl,-z,max-page-size=16384")
 set(CMAKE_EXE_LINKER_FLAGS_INIT    "${_ld}")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_ld}")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "${_ld}")
-set(CMAKE_CXX_STANDARD_LIBRARIES_INIT "${BUILTINS_LIB} -l:libc++_static.a -l:libc++abi.a -latomic -lm")
+set(CMAKE_C_STANDARD_LIBRARIES_INIT "${_extra}")
+set(CMAKE_CXX_STANDARD_LIBRARIES_INIT "-l:libc++_static.a -l:libc++abi.a${_extra} -lm")
 
 set(CMAKE_FIND_ROOT_PATH "${NDK_LLVM}/sysroot")
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
-set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
