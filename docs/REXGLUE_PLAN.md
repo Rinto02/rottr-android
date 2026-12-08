@@ -142,3 +142,19 @@ The user keeps the game on shared storage:
   `rexgluerd vfs dump /storage/emulated/0/ROTTR/rottr.iso ~/iso-test` must print the
   container type (GDFX), node count and total size. Report that output.
 - Never copy these files into the repo or the APK. The repo `.gitignore` already ignores them.
+
+### Base game vs title update (checked 2026-12-08 with `tools/xex_info.py`)
+
+- ISO `default.xex`: title 53510823, media 0A657B25, version 0.0.0.3 (base 0.0.0.3).
+  The user's `decrypted_default.xex` has the same ids/version: it is the **unpatched
+  base executable**. The recompiled C++ is therefore the base game.
+- TU3 (`update/default.xexp`, 2.4 MB): `module_flags=0x50` = a delta patch (no
+  execution-info header; only optional headers 0x3ff and 0x5ff). `rexglue codegen`
+  reads a single XEX; its docs have no option to apply an XEXP. The SDK *runtime*
+  can apply one (`XEXImage::ApplyHeaderDelta`, `LZXApplyDelta`).
+- Decision: **first boot uses the base game only** (leave `title.update_root` empty).
+  Do not mount `/storage/emulated/0/ROTTR/update` until the base game boots.
+- Later task P1 (only after the base game boots): produce the patched executable
+  (apply `default.xexp` to `default.xex` using the SDK's patch code, write the
+  result), recompile that, and mount the update folder. Report the SDK functions
+  used and the new function count before any claim.
