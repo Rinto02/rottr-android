@@ -55,7 +55,10 @@ jobs:
           sudo apt-get install -y clang-20 clang-tools-20 lld-20 llvm-20
           sudo update-alternatives --install /usr/bin/clang clang /usr/bin/clang-20 100
           sudo update-alternatives --install /usr/bin/clang++ clang++ /usr/bin/clang++-20 100
+          sudo update-alternatives --set clang /usr/bin/clang-20
+          sudo update-alternatives --set clang++ /usr/bin/clang++-20
           clang --version
+          clang++ --version
           cmake --version
 
       - name: Install Android SDK Java tools
