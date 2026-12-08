@@ -10,7 +10,12 @@ here=$(cd "$(dirname "$0")" && pwd)
 native=${ROTTR_NATIVE_BUILD:-$HOME/rottr-rex/out/build/android-arm64}
 sdk=${ANDROID_SDK_ROOT:-/opt/android-sdk}
 bt=$sdk/build-tools/34.0.0
-jar=$sdk/platforms/android-34/android.jar
+# minSdk 28, targetSdk 36, compiled against the highest installed platform.
+min_sdk=28
+target_sdk=36
+platform=$(ls -d "$sdk"/platforms/android-* 2>/dev/null | sort -V | tail -n 1)
+jar=$platform/android.jar
+compile_sdk=$(basename "$platform" | sed 's/^android-//; s/\..*$//')
 out=$here/build
 apk=$out/rottr-debug.apk
 # The SDK's aapt2/zipalign are x86_64 binaries; on an arm64 host use the
@@ -25,6 +30,19 @@ for tool in "$aapt2" "$bt/d8" "$zipalign" "$bt/apksigner" "$jar"; do
     exit 1
   fi
 done
+# The distro aapt2 (2.19) cannot read the compact resource table of API 35+
+# android.jar, so manifest and resource linking use the newest platform it can
+# parse. javac and d8 still compile against the target platform above.
+link_jar=$jar
+for candidate in $(ls -d "$sdk"/platforms/android-* 2>/dev/null | sort -Vr); do
+  if "$aapt2" dump resources "$candidate/android.jar" > /dev/null 2>&1; then
+    link_jar=$candidate/android.jar
+    break
+  fi
+done
+if [ "$link_jar" != "$jar" ]; then
+  echo "note: aapt2 cannot read $jar, linking against $link_jar" >&2
+fi
 if [ ! -f "$native/libmain.so" ]; then
   echo "missing $native/libmain.so; run android/setup-proot.sh first" >&2
   exit 1
@@ -34,9 +52,10 @@ rm -rf "$out"
 mkdir -p "$out/classes" "$out/dex" "$out/apk/lib/arm64-v8a"
 
 # 1. Manifest and resources (none) -> base APK.
-"$aapt2" link -o "$out/base.apk" -I "$jar" \
+"$aapt2" link -o "$out/base.apk" -I "$link_jar" \
   --manifest "$here/src/main/AndroidManifest.xml" \
-  --min-sdk-version 28 --target-sdk-version 34 \
+  --min-sdk-version "$min_sdk" --target-sdk-version "$target_sdk" \
+  --compile-sdk-version-code "$compile_sdk" \
   --version-code 1 --version-name 0.1
 
 # 2. Java (SDL3's activity) -> classes -> dex.
@@ -44,7 +63,7 @@ find "$here/src/main/java" -name '*.java' > "$out/sources.txt"
 javac -nowarn -encoding UTF-8 -source 17 -target 17 -classpath "$jar" \
   -d "$out/classes" @"$out/sources.txt" 2> "$out/javac.log"
 find "$out/classes" -name '*.class' > "$out/classes.txt"
-"$bt/d8" --lib "$jar" --min-api 28 --output "$out/dex" @"$out/classes.txt"
+"$bt/d8" --lib "$jar" --min-api "$min_sdk" --output "$out/dex" @"$out/classes.txt"
 
 # 3. Manifest/resources, native libraries and dex into the APK.
 (cd "$out/apk" && unzip -q -o "$out/base.apk")

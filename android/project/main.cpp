@@ -9,6 +9,7 @@
 #endif
 
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <system_error>
 
@@ -23,6 +24,8 @@ namespace {
 
 constexpr char kGameFolder[] = "/storage/emulated/0/ROTTR";
 constexpr char kGameImage[] = "/storage/emulated/0/ROTTR/rottr.iso";
+// The SDK log and the crash reporter's reports both go to this file.
+constexpr char kLogPath[] = "/storage/emulated/0/ROTTR/rottr_log.txt";
 
 // rottr.iso when present, else the first *.iso in the folder.
 std::filesystem::path FindGameImage() {
@@ -99,6 +102,22 @@ class RottrApp : public rex::app::TitleApp {
     }
     // Base game only: the title update package is not mounted.
     if (auto set = settings.SetText(rex::SettingLayer::kTitle, "title.update_root", ""); !set) {
+      return set;
+    }
+    // The SDK log and the crash reporter's reports go to rottr_log.txt next to
+    // the game image. An absolute log.file_name is used as the path verbatim;
+    // the logger only creates the folder for relative names, so make it here.
+    std::error_code dir_error;
+    std::filesystem::create_directories(kGameFolder, dir_error);
+    // The logger opens the file in append mode; empty it so every start begins
+    // a new log (OnConfigure runs before the log file is opened).
+    {
+      std::ofstream truncate(kLogPath, std::ios::out | std::ios::trunc);
+      if (!truncate) {
+        REXLOG_WARN("cannot clear {}, the log file may append", kLogPath);
+      }
+    }
+    if (auto set = settings.SetText(rex::SettingLayer::kTitle, "log.file_name", kLogPath); !set) {
       return set;
     }
 #endif

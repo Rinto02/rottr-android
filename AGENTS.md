@@ -21,8 +21,8 @@ Android port of Rise of the Tomb Raider via recompilation. Experimental; not yet
   `0x82000000`); the old `MainActivity`/`NativeBridge` path is gone. The app is
   SDL3's `org.libsdl.app.SDLActivity`, which loads `libmain.so` and calls its
   exported `SDL_main`. There is no boot loop yet (TODO D1).
-- Target ABI: `arm64-v8a` only; the app module uses minSdk 28, target/compileSdk
-  34. The ReXGlue runtime itself needs API 28 (`iconv` in bionic) and a Clang >=
+- Target ABI: `arm64-v8a` only; the app module uses minSdk 28 and targetSdk 36,
+  compiled against the highest installed platform (36 here). The ReXGlue runtime itself needs API 28 (`iconv` in bionic) and a Clang >=
   20 NDK (r29 for the cross-build).
 - ReXGlue track (Plan R): codegen is complete and the desktop runtime links and
   loads (see `docs/REX_LOG.md`). R5a is done: the Android arm64 cross-build now

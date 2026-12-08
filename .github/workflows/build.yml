@@ -48,7 +48,7 @@ jobs:
         run: |
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager --install \
-            "platforms;android-34" "build-tools;34.0.0" \
+            "platforms;android-36" "build-tools;34.0.0" \
             "cmake;3.22.1" "ndk;26.1.10909125"
       - uses: gradle/actions/setup-gradle@v3
         with:
