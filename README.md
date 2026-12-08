@@ -55,31 +55,24 @@ cmake --build build/host --parallel 2
 ctest --test-dir build/host --output-on-failure
 ```
 
-## Build (Android APK, via CI)
+## Build (Android APK, via GitHub Actions)
 
-The `apk` job in `.github/workflows/build.yml` builds the debug APK on
-ubuntu-latest with Gradle 8.7 + AGP 8.5.2 + NDK 26.1 and uploads it as the
-`rottr-debug-apk` artifact (Actions run -> Artifacts). Run it from
-**Actions -> build -> Run workflow**, or push to `main`.
+The ReXGlue Android build is in `.github/workflows/rexglue-android.yml`.
+It runs manually from **Actions -> ReXGlue Android APK -> Run workflow** on
+an ARM64 GitHub-hosted runner, using the Android project in this public repo
+and the generated C++/XEX checkout from the private `Rinto02/ROTTR-PPC` repo.
 
-```bash
-adb install -r rottr-debug-apk/app-debug.apk
-adb push decrypted_default.xex /sdcard/Download/   # app reads its files dir
-adb shell run-as com.rottr.android cp /sdcard/Download/decrypted_default.xex files/
-adb shell am start -n com.rottr.android/.MainActivity
-adb logcat -s rottr
-```
+Before the first run, add a fine-grained personal access token as the public
+repository secret `ROTTR_PPC_TOKEN`. Grant it **Contents: read and write**
+access to `Rinto02/ROTTR-PPC` only. The workflow reads the private generated
+sources and XEX, builds the arm64-v8a libraries and APK, then uploads the APK
+as a prerelease asset in the private repo. The game-derived binary is not
+published as an artifact or release in this public repository.
 
-What the APK does today: loads `librottr_android.so`, parses the XEX and maps
-it into guest memory, and reports the result on screen and in logcat. It does
-**not** execute the game: the 360 kernel, D3D9/DXVK and the recompiled code are
-not implemented yet (`docs/TODO.md`, sections C-E).
-
-### Where to build
-
-Use the proot Ubuntu (`apt install git cmake g++ clang llvm python3 ninja-build`),
-clone into the proot home, build outside shared storage. Progress and open work:
-`docs/TODO.md`. The game does not boot yet.
+The APK is experimental. It packages the ReXGlue runtime and generated game
+code, but device installation, Vulkan presentation and game boot still require
+verification. The app expects the owned game image at
+`/storage/emulated/0/ROTTR/rottr.iso`; no game data is bundled in the APK.
 
 ### Termux note (local host build, optional)
 
