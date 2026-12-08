@@ -40,7 +40,7 @@ jobs:
           path: private-source
           persist-credentials: false
 
-      - name: Install ARM64 host toolchain and APK utilities
+      - name: Install Linux host toolchain
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build git unzip wget curl zip \
@@ -98,8 +98,8 @@ jobs:
         run: |
           APK=android/build/rottr-debug.apk
           test -s "$APK"
-          apksigner verify --verbose --print-certs "$APK"
-          zipalign -c -v 4 "$APK"
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/zipalign" -c -v 4 "$APK"
           unzip -lv "$APK" | awk '
             $NF == "resources.arsc" {
               found = 1
