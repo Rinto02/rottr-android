@@ -28,6 +28,7 @@ jobs:
       NDK_ROOT: /opt/android-ndk-r29
       ANDROID_NDK_HOME: /opt/android-ndk-r29
       ANDROID_NDK_ROOT: /opt/android-ndk-r29
+      REXSDK_DIR: /opt/rexglue-sdk
     steps:
       - name: Checkout public Android project
         uses: actions/checkout@v4
@@ -61,6 +62,8 @@ jobs:
           sdkmanager --list_installed
           test -x "$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"
           test -x "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
+          test -d "$REXSDK_DIR/.git"
+          git -C "$REXSDK_DIR" describe --tags --exact-match
 
       - name: Point generated manifest at private XEX checkout
         env:
