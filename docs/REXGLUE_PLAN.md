@@ -49,3 +49,36 @@ R5. Android port of the runtime (items 1-3 above), then NDK build in CI, then
 
 Our own decoder/emitter work (A1-A7, B) stays as tests and tools; it is no longer
 on the critical path. Sections C-E of `TODO.md` are replaced by R1-R5 until R3 works.
+
+## R5a. Android cross-build inside proot (status 2026-12-08, phone)
+
+Proven on the phone (proot Ubuntu arm64, clang-20 20.1.8, PATH must not contain
+Termux dirs): SDK v0.13.1 + `patches/rexglue-sdk-android.patch` applied; host
+`rexglue` built (`~/rexglue-sdk/out/linux-arm64/Release/rexglue`); `init` +
+`codegen` of `decrypted_default.xex` gave 207 `rottr_recomp.N.cpp`, 218 MB,
+14.8 s, same as the laptop run.
+
+Problem found: `android/proot-android-arm64.toolchain.cmake` makes CMake think
+the target is **Linux** (`CMAKE_SYSTEM_NAME Linux`). The configure "succeeds" but
+SDL3 then builds Linux backends (X11/Wayland, host pkg-config libs from
+`/usr/lib/aarch64-linux-gnu`). That is wrong for an Android library. The target
+must be **Android** (`CMAKE_SYSTEM_NAME Android`, `ANDROID` set by CMake itself).
+
+Task for the agent (iterate on the toolchain; the user cannot debug cmake):
+1. Unzip more of the NDK into `~/ndk` (the zip is `~/downloads/android-ndk-r29-linux.zip`):
+   `build/cmake/*`, `build/core/*`, `source.properties`, `meta/*` (not the x86 binaries).
+2. Make a wrapper toolchain that sets `ANDROID_ABI=arm64-v8a ANDROID_PLATFORM=android-28
+   ANDROID_STL=c++_static`, the compilers to `/usr/bin/clang-20`/`clang++-20`,
+   `CMAKE_AR/RANLIB/STRIP` to `/usr/bin/llvm-*-20`, and then includes the NDK's
+   `build/cmake/android.toolchain.cmake`. Do not run any x86 NDK binary.
+3. Pass `-nostdinc++ -isystem <ndk>/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/c++/v1`
+   (proot's own libc++ headers use another `__config_site`/namespace) and make sure
+   the Android builtins/unwind/atomic libs are found (see the current file).
+4. Fallback if 1-3 fail: `apt install qemu-user-static binfmt-support` and use the
+   NDK's own x86 clang under emulation (slow).
+
+Done when (paste the output):
+- the SDL3 summary of the configure says `Platform: Android` and lists no Wayland/X11/pipewire;
+- `grep -c aarch64-linux-gnu ~/rottr-rex/out/build/android-arm64/build.ninja` prints 0;
+- `ninja rexbase` makes `librexbase.so` and `readelf -d` on it lists only bionic libs
+  (`libc.so libm.so libdl.so liblog.so`), not `libc.so.6`/`libstdc++.so.6`.
