@@ -29,6 +29,10 @@ jobs:
       ANDROID_NDK_HOME: /opt/android-ndk-r29
       ANDROID_NDK_ROOT: /opt/android-ndk-r29
       REXSDK_DIR: /opt/rexglue-sdk
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 8G
     steps:
       - name: Checkout public Android project
         uses: actions/checkout@v4
@@ -53,10 +57,21 @@ jobs:
           path: private-source
           persist-credentials: false
 
+      - name: Restore Android compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: android-ccache-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            android-ccache-${{ runner.os }}-${{ github.ref_name }}-
+            android-ccache-${{ runner.os }}-
+
       - name: Verify container toolchain
         run: |
           clang-20 --version
           clang++-20 --version
+          ccache --version
+          ccache --show-stats
           cmake --version
           ninja --version
           sdkmanager --list_installed
