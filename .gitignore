@@ -41,3 +41,4 @@ analysis/local/
 rottr-rex/
 *_manifest.toml
 generated/
+android/project/third_party/

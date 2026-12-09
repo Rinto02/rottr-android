@@ -6,8 +6,15 @@
 #include <SDL3/SDL_system.h>
 
 #include <android/log.h>
+#include <dlfcn.h>
+#include <stdlib.h>
+#if defined(ROTTR_HAVE_ADRENOTOOLS)
+#include <adrenotools/driver.h>
+#endif
 #endif
 
+#include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -47,6 +54,49 @@ std::filesystem::path FindGameImage() {
 }
 
 #if defined(__ANDROID__)
+// Custom GPU driver. The launcher writes files/driver/active.txt ("<dir>\n<library>\n") when
+// the user selected an installed driver. libadrenotools then opens a libvulkan that uses that
+// driver, and its handle is passed to the SDK through REX_VULKAN_LIB_HANDLE. Any failure just
+// falls back to the system driver.
+void SetupCustomDriver(const char* app_root) {
+#if defined(ROTTR_HAVE_ADRENOTOOLS)
+  const std::filesystem::path root(app_root);
+  std::ifstream in(root / "driver" / "active.txt");
+  std::string dir, lib;
+  if (!in || !std::getline(in, dir) || !std::getline(in, lib) || dir.empty() || lib.empty()) {
+    REXLOG_INFO("custom GPU driver: none selected, using the system Vulkan driver");
+    return;
+  }
+  Dl_info info{};
+  if (!dladdr(reinterpret_cast<void*>(&SetupCustomDriver), &info) || !info.dli_fname) {
+    REXLOG_WARN("custom GPU driver: cannot locate the native library directory");
+    return;
+  }
+  const std::string hook_dir = std::filesystem::path(info.dli_fname).parent_path().string();
+  const std::filesystem::path tmp = root / "driver" / "tmp";
+  std::error_code ec;
+  std::filesystem::create_directories(tmp, ec);
+  const std::string driver_dir = (root / "driver" / dir).string() + "/";
+  const std::string tmp_dir = tmp.string() + "/";
+  REXLOG_INFO("custom GPU driver: loading {} from {}", lib, driver_dir);
+  void* handle = adrenotools_open_libvulkan(RTLD_NOW, ADRENOTOOLS_DRIVER_CUSTOM, tmp_dir.c_str(),
+                                            hook_dir.c_str(), driver_dir.c_str(), lib.c_str(),
+                                            nullptr, nullptr);
+  if (!handle) {
+    REXLOG_WARN("custom GPU driver: adrenotools could not open it, using the system driver");
+    return;
+  }
+  char text[32];
+  snprintf(text, sizeof(text), "%llx", static_cast<unsigned long long>(
+                                           reinterpret_cast<uintptr_t>(handle)));
+  setenv("REX_VULKAN_LIB_HANDLE", text, 1);
+  REXLOG_INFO("custom GPU driver: loaded");
+#else
+  (void)app_root;
+  REXLOG_INFO("custom GPU driver: not built into this APK");
+#endif
+}
+
 // Proves which launcher options reached the SDK: prints the config file the launcher wrote
 // and, after startup, the effective value and layer of every setting the launcher sets.
 // Layer numbers are SettingLayer values; a higher number wins (file beats title).
@@ -144,6 +194,7 @@ class RottrApp : public rex::app::TitleApp {
         return set;
       }
       LogLauncherConfigFile(internal);
+      SetupCustomDriver(internal);
     }
     const std::filesystem::path image = FindGameImage();
     REXLOG_INFO("game image: {}", image.string());

@@ -3,8 +3,8 @@
      (rottr.iso), which needs all-files access. No title update is mounted. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.rottr.android"
-    android:versionCode="2"
-    android:versionName="0.2">
+    android:versionCode="3"
+    android:versionName="0.3">
 
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36" />
 
@@ -26,6 +26,8 @@
     <application
         android:allowBackup="false"
         android:debuggable="true"
+        android:extractNativeLibs="true"
+        android:largeHeap="true"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
         android:label="ROTTR Recompiled"
@@ -50,6 +52,7 @@
             android:exported="true"
             android:label="ROTTR Recompiled"
             android:launchMode="singleInstance"
+            android:process=":game"
             android:preferMinimalPostProcessing="true"
             android:screenOrientation="landscape">
         </activity>

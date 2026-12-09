@@ -17,6 +17,15 @@ if (ANDROID)
   # SDLActivity loads libmain.so and calls its exported SDL_main().
   add_library(main SHARED main.cpp)
   rexglue_setup_target(main)
+  # libadrenotools loads custom Adreno Vulkan drivers (hook libs are packaged as lib*.so).
+  if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libadrenotools/CMakeLists.txt")
+    add_subdirectory(third_party/libadrenotools adrenotools)
+    target_link_libraries(main PRIVATE adrenotools)
+    target_compile_definitions(main PRIVATE ROTTR_HAVE_ADRENOTOOLS=1)
+    foreach (hook hook_impl main_hook file_redirect_hook gsl_alloc_hook)
+      set_target_properties(${hook} PROPERTIES LIBRARY_OUTPUT_DIRECTORY "$<TARGET_FILE_DIR:main>")
+    endforeach ()
+  endif ()
   # ReXGlue's Android WSI creates the surface from SDL's ANativeWindow.
   target_link_libraries(main PRIVATE SDL3::SDL3-shared vulkan log)
 else ()

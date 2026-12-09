@@ -36,3 +36,12 @@ No DXVK, Box64, Wine, Proton, D3D translation layer, or second renderer. No fake
 A device log must prove SDL3 Android window/native-window lifetime, `VK_KHR_surface` and `VK_KHR_android_surface` enabled on the one ReXGlue instance, Android surface creation, selected physical device and present-capable queue, supported surface format and present mode, swapchain creation, repeated successful acquire/submit/present activity, and clean pause/resume/surface recreation. Capture logs before and after rotation and activity background/foreground transitions. Do not mark this guide complete from CI output alone.
 
 A successful APK build or Vulkan instance alone does not pass this guide.
+
+## Custom GPU driver (v0.3)
+
+Options > Graphics > Custom GPU driver installs an AdrenoTools driver (.zip with meta.json, or a raw .so)
+into files/driver/<name>/. On START the launcher writes files/driver/active.txt; libmain.so
+(main.cpp SetupCustomDriver) opens a libvulkan through libadrenotools and passes its dlopen handle in
+REX_VULKAN_LIB_HANDLE. patches/rexglue-sdk-android-driver.patch makes VulkanInstance use that handle.
+Any failure falls back to the system driver. Whether the hook works on Android 17 is unverified.
+The game runs in its own process (":game") that is killed on exit.

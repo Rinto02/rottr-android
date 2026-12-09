@@ -33,6 +33,8 @@ import java.io.File;
  */
 public class RottrLauncher extends Activity {
     private static final int REQ_ISO = 41;
+    private static final int REQ_DRIVER = 42;
+    private TextView driverSub;
     private static final int GOLD = 0xFFD9B58A;
     private static final int CYAN = 0xFF55DDE8;
     private static final int TEXT = 0xFFF2F5F8;
@@ -175,6 +177,9 @@ public class RottrLauncher extends Activity {
         l.addView(choice("Graphics driver", "gpu_driver", "vulkan",
                 new String[] {"Vulkan (system driver)", "Null (no picture, for testing)"},
                 new String[] {"vulkan", "null"}));
+        View drv = row("Custom GPU driver", driverLabel(), v -> driverDialog());
+        driverSub = (TextView) ((LinearLayout) drv).getChildAt(1);
+        l.addView(drv);
         l.addView(choice("Render target path", "rt_path", "fbo",
                 new String[] {"Framebuffer objects (compatible)", "Fragment shader interlock (needs GPU support)"},
                 new String[] {"fbo", "fsi"}));
@@ -197,11 +202,17 @@ public class RottrLauncher extends Activity {
         l.addView(toggle("Fast mode: skip GPU readbacks",
                 "Less CPU/GPU sync; may break effects that read GPU data", "skip_readback", false));
         l.addView(toggle("Host occlusion queries", "Turn off for speed if objects pop wrongly", "occlusion", true));
-        l.addView(choice("Texture cache", "tex_cache", "balanced",
-                new String[] {"Low (saves RAM)", "Balanced", "High (12 GB phones)"},
-                new String[] {"low", "balanced", "high"}));
+        l.addView(choice("Memory / texture cache", "tex_cache", "auto",
+                new String[] {"Auto (by phone RAM, 12 GB = Max)", "Low (4-6 GB)", "Balanced (6-8 GB)",
+                    "High (8-10 GB)", "Max (12 GB+)"},
+                new String[] {"auto", "low", "balanced", "high", "max"}));
         l.addView(choice("Pipeline compile threads", "pipeline_threads", "-1",
                 new String[] {"Automatic", "2 threads", "4 threads"}, new String[] {"-1", "2", "4"}));
+        l.addView(section("COMPATIBILITY (try if the picture is wrong)"));
+        l.addView(toggle("Sparse shared memory", "Off is safer on Adreno; turn on only to compare",
+                "sparse", false));
+        l.addView(toggle("Dynamic rendering", "Turn off if the picture is flat or garbled",
+                "dyn_render", true));
         l.addView(toggle("Performance HUD", "Opens the SDK debug overlay a few seconds after start; "
                 + "tap HUD in game to toggle", "hud", false));
 
@@ -211,8 +222,8 @@ public class RottrLauncher extends Activity {
         l.addView(toggle("Sound", "Game audio", "sound", true));
 
         l.addView(section("DIAGNOSTICS"));
-        l.addView(toggle("Verbose diagnostic log", "Log to ROTTR/rottr_log.txt; crash report goes to "
-                + "Download/rottr_crash_log.txt", "verbose_log", true));
+        l.addView(toggle("Verbose diagnostic log", "Slower. Log to ROTTR/rottr_log.txt; crash report goes to "
+                + "Download/rottr_crash_log.txt", "verbose_log", false));
         l.addView(row("Reset all options", "Restore defaults", v -> {
             prefs.edit().clear().apply();
             show("options");
@@ -366,6 +377,160 @@ public class RottrLauncher extends Activity {
         return r;
     }
 
+    // ---- custom GPU driver (libadrenotools) ----
+
+    private File driversDir() {
+        File d = new File(getFilesDir(), "driver");
+        d.mkdirs();
+        return d;
+    }
+
+    private String driverLabel() {
+        String d = prefs.getString("custom_driver", "");
+        return d.isEmpty() ? "System driver (tap to install or choose a custom one)"
+                : "Custom: " + d;
+    }
+
+    private void refreshDriverLabel() {
+        if (driverSub != null) driverSub.setText(driverLabel());
+    }
+
+    private void driverDialog() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        File[] kids = driversDir().listFiles();
+        if (kids != null) {
+            for (File k : kids) {
+                if (k.isDirectory() && !k.getName().equals("tmp")) names.add(k.getName());
+            }
+        }
+        java.util.Collections.sort(names);
+        java.util.List<String> items = new java.util.ArrayList<>();
+        items.add("Use system driver");
+        items.add("Install driver file (.zip or .so)...");
+        for (String n : names) items.add("Use: " + n);
+        for (String n : names) items.add("Delete: " + n);
+        new AlertDialog.Builder(this)
+                .setTitle("Custom GPU driver")
+                .setItems(items.toArray(new String[0]), (dlg, which) -> {
+                    if (which == 0) {
+                        prefs.edit().putString("custom_driver", "").putString("custom_driver_lib", "").commit();
+                        refreshDriverLabel();
+                    } else if (which == 1) {
+                        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        i.addCategory(Intent.CATEGORY_OPENABLE);
+                        i.setType("*/*");
+                        try {
+                            startActivityForResult(i, REQ_DRIVER);
+                        } catch (Throwable t) {
+                            Toast.makeText(this, "No file picker available", Toast.LENGTH_LONG).show();
+                        }
+                    } else if (which < 2 + names.size()) {
+                        String n = names.get(which - 2);
+                        String lib = driverLibrary(new File(driversDir(), n));
+                        if (lib == null) {
+                            Toast.makeText(this, "Driver folder has no .so library", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        prefs.edit().putString("custom_driver", n).putString("custom_driver_lib", lib).commit();
+                        refreshDriverLabel();
+                        Toast.makeText(this, "Selected. If the game fails to start, choose the system driver again.",
+                                Toast.LENGTH_LONG).show();
+                    } else {
+                        String n = names.get(which - 2 - names.size());
+                        deleteRecursive(new File(driversDir(), n));
+                        if (n.equals(prefs.getString("custom_driver", ""))) {
+                            prefs.edit().putString("custom_driver", "").putString("custom_driver_lib", "").commit();
+                        }
+                        refreshDriverLabel();
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private static void deleteRecursive(File f) {
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) deleteRecursive(k);
+        f.delete();
+    }
+
+    /** Library file name for an installed driver: meta.json libraryName, else the only .so. */
+    private static String driverLibrary(File dir) {
+        try {
+            File meta = new File(dir, "meta.json");
+            if (meta.isFile()) {
+                byte[] b = new byte[(int) meta.length()];
+                try (java.io.FileInputStream in = new java.io.FileInputStream(meta)) {
+                    int off = 0;
+                    while (off < b.length) {
+                        int n = in.read(b, off, b.length - off);
+                        if (n < 0) break;
+                        off += n;
+                    }
+                }
+                String lib = new org.json.JSONObject(new String(b, "UTF-8")).optString("libraryName", "");
+                if (!lib.isEmpty() && new File(dir, lib).isFile()) return lib;
+            }
+        } catch (Throwable ignored) {}
+        File[] kids = dir.listFiles();
+        if (kids != null) {
+            for (File k : kids) {
+                if (k.isFile() && k.getName().endsWith(".so")) return k.getName();
+            }
+        }
+        return null;
+    }
+
+    private void installDriver(Uri uri) {
+        try {
+            String name = "driver";
+            try (android.database.Cursor c = getContentResolver().query(uri, null, null, null, null)) {
+                if (c != null && c.moveToFirst()) {
+                    int i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                    if (i >= 0) name = c.getString(i);
+                }
+            }
+            String id = name.replaceAll("\\.(zip|so)$", "").replaceAll("[^A-Za-z0-9._-]", "_");
+            if (id.isEmpty()) id = "driver";
+            File dest = new File(driversDir(), id);
+            deleteRecursive(dest);
+            dest.mkdirs();
+            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                if (name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) {
+                    try (java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(in)) {
+                        java.util.zip.ZipEntry e;
+                        while ((e = z.getNextEntry()) != null) {
+                            if (e.isDirectory()) continue;
+                            String leaf = new File(e.getName()).getName();
+                            copy(z, new File(dest, leaf));
+                        }
+                    }
+                } else {
+                    copy(in, new File(dest, name));
+                }
+            }
+            String lib = driverLibrary(dest);
+            if (lib == null) {
+                deleteRecursive(dest);
+                Toast.makeText(this, "No driver library (.so) found in that file", Toast.LENGTH_LONG).show();
+                return;
+            }
+            prefs.edit().putString("custom_driver", id).putString("custom_driver_lib", lib).commit();
+            refreshDriverLabel();
+            Toast.makeText(this, "Installed and selected: " + id, Toast.LENGTH_LONG).show();
+        } catch (Throwable t) {
+            Toast.makeText(this, "Driver install failed: " + t, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private static void copy(java.io.InputStream in, File out) throws java.io.IOException {
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(out)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+        }
+    }
+
     // ---- game file / permission ----
 
     private String isoLabel() {
@@ -387,6 +552,10 @@ public class RottrLauncher extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_DRIVER && res == RESULT_OK && data != null && data.getData() != null) {
+            installDriver(data.getData());
+            return;
+        }
         if (req != REQ_ISO || res != RESULT_OK || data == null || data.getData() == null) return;
         String path = pathFromUri(data.getData());
         if (path == null) {
@@ -457,6 +626,7 @@ public class RottrLauncher extends Activity {
                     Toast.LENGTH_LONG).show();
             return;
         }
+        prefs.edit().commit();
         startActivity(new Intent(this, RottrActivity.class));
     }
 }

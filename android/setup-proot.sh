@@ -72,6 +72,26 @@ else
   echo "Applied Android fiber patch"
 fi
 
+# Custom GPU driver support: lets the app hand a libvulkan opened by libadrenotools to the SDK.
+driver_patch="$repo/patches/rexglue-sdk-android-driver.patch"
+if git -C "$sdk" apply --check -R "$driver_patch" > /dev/null 2>&1; then
+  echo "Android custom-driver patch already applied"
+else
+  git -C "$sdk" apply "$driver_patch" || { echo "failed to apply $driver_patch" >&2; exit 1; }
+  echo "Applied Android custom-driver patch"
+fi
+
+# libadrenotools (custom Adreno driver loader), pinned.
+adrenotools_rev=8fae8ce
+adrenotools_dir="$proj/third_party/libadrenotools"
+if [ ! -f "$adrenotools_dir/CMakeLists.txt" ]; then
+  mkdir -p "$proj/third_party"
+  rm -rf "$adrenotools_dir"
+  git clone -q --recursive https://github.com/bylaws/libadrenotools "$adrenotools_dir"
+  git -C "$adrenotools_dir" checkout -q "$adrenotools_rev"
+  git -C "$adrenotools_dir" submodule update -q --init --recursive
+fi
+
 step "preloaded Android NDK toolchain"
 [ -f "$ndk/build/cmake/android.toolchain.cmake" ] || { echo "missing Android NDK at $ndk" >&2; exit 1; }
 [ -d "$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot" ] || { echo "missing NDK sysroot" >&2; exit 1; }

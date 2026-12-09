@@ -134,6 +134,16 @@ public class RottrActivity extends SDLActivity {
 
     /** Return to the launcher when Android Back is used. */
     @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // The game runs in its own process (":game"); the native runtime cannot be restarted
+        // in-process, so end it cleanly. This also avoids the shutdown mutex abort.
+        if (isFinishing()) {
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }
+    }
+
+    @Override
     public void onBackPressed() {
         startActivity(new android.content.Intent(this, RottrLauncher.class)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));

@@ -57,7 +57,7 @@ mkdir -p "$out/classes" "$out/dex" "$out/apk/lib/arm64-v8a"
   --manifest "$here/src/main/AndroidManifest.xml" \
   --min-sdk-version "$min_sdk" --target-sdk-version "$target_sdk" \
   --compile-sdk-version-code "$compile_sdk" \
-  --version-code 2 --version-name 0.2 \
+  --version-code 3 --version-name 0.3 \
   "$out/res.zip"
 
 # 2. Java (SDL3's activity) -> classes -> dex.
