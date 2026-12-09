@@ -4,6 +4,7 @@ import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.pm.ActivityInfo;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -129,6 +130,12 @@ public class RottrActivity extends SDLActivity {
         } catch (Throwable t) {
             add("logcat failed: " + t);
         }
+    }
+
+    /** Keep the game in landscape even if SDL's native orientation hint requests portrait. */
+    @Override
+    public void setOrientationBis(int width, int height, boolean resizable, String hint) {
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
     @Override
