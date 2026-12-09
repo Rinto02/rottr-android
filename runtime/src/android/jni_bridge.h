@@ -7,6 +7,7 @@
 
 #include <jni.h>
 #include <string>
+#include <vector>
 
 namespace rottr {
 
@@ -14,6 +15,10 @@ namespace rottr {
 struct GameSession {
     std::string xex_path;
     bool loaded = false;
+    std::vector<uint8_t> guest_memory;
+    uint64_t guest_base = 0;
+    uint64_t guest_size = 0;
+    uint64_t entry_va = 0;
 };
 
 // JNI: nativeVersion() -> build identity string (proves the .so loaded)

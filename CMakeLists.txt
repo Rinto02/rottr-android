@@ -22,6 +22,7 @@ add_library(rottr_core STATIC
     runtime/src/xbox/xbox_abi.cpp
     runtime/src/xbox/xbox_modules.cpp
     runtime/src/xbox/xbox_imports.cpp
+    runtime/src/xbox/xbox_import_resolver.cpp
     runtime/src/cpu_ppc64/ppc64_decode.cpp
     runtime/src/cpu_ppc64/ppc64_lift.cpp
     runtime/src/cpu_ppc64/ppc64_interp.cpp
@@ -75,6 +76,10 @@ if(ROTTR_BUILD_HOST_TESTS)
   add_executable(test_xbox_imports tests/test_xbox_imports.cpp)
   target_link_libraries(test_xbox_imports PRIVATE rottr_core)
   add_test(NAME xbox_imports COMMAND test_xbox_imports)
+
+  add_executable(test_xbox_import_resolver tests/test_xbox_import_resolver.cpp)
+  target_link_libraries(test_xbox_import_resolver PRIVATE rottr_core)
+  add_test(NAME xbox_import_resolver COMMAND test_xbox_import_resolver)
 
   add_executable(test_ppc_context tests/test_ppc_context.cpp)
   target_link_libraries(test_ppc_context PRIVATE rottr_core)

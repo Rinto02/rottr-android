@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstdint>
+#include "cpu_ppc64/ppc_context.h"
 
 namespace rottr {
 
@@ -25,8 +26,19 @@ inline uint64_t ppc_arg(const Ppc64Regs &regs, int index) {
     return regs.r[reg];
 }
 
+// Overload for PpcContext (which has r[32] as first member)
+inline uint64_t ppc_arg(const PpcContext &ctx, int index) {
+    int reg = 3 + index; // r3..r10 hold up to 8 args
+    if (reg > 10)
+        return 0; // stack args are not modelled yet
+    return ctx.r[reg];
+}
+
 // Set the integer return value (r3).
 inline void ppc_set_ret(Ppc64Regs &regs, uint64_t value) { regs.r[3] = value; }
+
+// Overload for PpcContext
+inline void ppc_set_ret(PpcContext &ctx, uint64_t value) { ctx.r[3] = value; }
 
 // The 360 ABI passes the first 8 integer args in r3..r10. Returns how many
 // register slots are available before spilling to the stack.
