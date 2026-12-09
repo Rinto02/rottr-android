@@ -153,6 +153,22 @@ public class RottrActivity extends SDLActivity {
             if (old != null) old.uncaughtException(t, e);
         });
         super.onCreate(savedInstanceState);
+        try {
+            android.content.SharedPreferences p = RottrConfig.prefs(this);
+            if (p.getBoolean("touch", true)) {
+                addContentView(new TouchControls(this),
+                        new android.view.ViewGroup.LayoutParams(-1, -1));
+            }
+            if (p.getBoolean("hud", false)) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                    SDLActivity.onNativeKeyDown(android.view.KeyEvent.KEYCODE_F3);
+                    SDLActivity.onNativeKeyUp(android.view.KeyEvent.KEYCODE_F3);
+                }, 15000);
+            }
+        } catch (Throwable t) {
+            add("overlay setup failed: " + t);
+            flush();
+        }
     }
 
     @Override
