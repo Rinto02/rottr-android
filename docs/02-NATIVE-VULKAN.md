@@ -12,15 +12,7 @@ Use ReXGlue's Vulkan instance, physical device, logical device, queue, surface, 
 
 The pinned ReXGlue v0.13.1 source already owns Vulkan instance creation, advertised-extension enumeration, physical/logical device selection, queue selection, surface capabilities/formats/present modes, swapchain creation, acquire/submit/present, and swapchain retirement. The Android patch connects SDL3's `SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER` to that existing presenter using `VK_KHR_android_surface`. Do not duplicate any of these objects in the app.
 
-The Android patch adds low-volume log markers:
-- `SDL3 Android window exposes an ANativeWindow` (or the missing-property warning).
-- `Created Android VkSurfaceKHR from SDL ANativeWindow`.
-- `graphics queue family ... Android present queue family ...`.
-- `Created ... swapchain` (existing SDK log).
-- `Android frames successfully presented: 1`, then every 300 successful presents.
-- Warnings/info for suboptimal or out-of-date presentation.
-
-These markers prove only the corresponding operation occurred. A successful native build does not prove any of them occurred on a device.
+The SDK already logs swapchain creation and presentation failures. Runtime device validation must use Android logcat and Vulkan validation output; no CI result substitutes for a device presentation trace.
 
 ## Ordered implementation
 
@@ -41,6 +33,6 @@ No DXVK, Box64, Wine, Proton, D3D translation layer, or second renderer. No fake
 
 ## Acceptance evidence
 
-A device log must prove SDL3 Android window/native-window lifetime, `VK_KHR_surface` and `VK_KHR_android_surface` enabled on the one ReXGlue instance, Android surface creation, selected physical device and present-capable queue, supported surface format and present mode, swapchain creation, successful frame counters advancing beyond 1, and clean pause/resume/surface recreation. Capture logs before and after rotation and activity background/foreground transitions. Do not mark this guide complete from CI output alone.
+A device log must prove SDL3 Android window/native-window lifetime, `VK_KHR_surface` and `VK_KHR_android_surface` enabled on the one ReXGlue instance, Android surface creation, selected physical device and present-capable queue, supported surface format and present mode, swapchain creation, repeated successful acquire/submit/present activity, and clean pause/resume/surface recreation. Capture logs before and after rotation and activity background/foreground transitions. Do not mark this guide complete from CI output alone.
 
 A successful APK build or Vulkan instance alone does not pass this guide.
