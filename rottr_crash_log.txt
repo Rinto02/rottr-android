@@ -1,0 +1,200 @@
+rottr diag: sdk=37 device=Xiaomi 25053RT47C abis=[arm64-v8a]
+nativeLibraryDir=/data/app/~~kdjPLZv4t_owH_KTCpUJdw==/com.rottr.android-GqMI6-BmJQsuduw0-y0WNg==/lib/arm64
+libs: [librexbase.so, librexui-sdl3.so, librexgpu-xenos-null.so, libSDL3.so, librexapu.so, librexui.so, librexapu-sdl3.so, librexxbdm.so, librexhid.so, librexgpu.so, librexgpu-xenos-vulkan.so, librexkernel.so, librexapp.so, libmain.so, libTracyClient.so, librexhid-sdl3.so, librexppc.so, librexxam.so, librexfilesystem.so]
+== previous process exits (newest first) ==
+== logcat (own app, last 3000 lines) ==
+--------- beginning of main
+12-09 17:09:17.150 26367 26367 I Zygote  : Process 26367 created for com.rottr.android
+12-09 17:09:17.150 26367 26367 I m.rottr.android: Late-enabling -Xcheck:jni
+12-09 17:09:17.168 26367 26367 I m.rottr.android: Using generational CollectorTypeCC GC.
+12-09 17:09:17.177 26367 26367 D nativeloader: Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok
+--------- beginning of system
+12-09 17:09:17.180 26367 26367 I ActivityThread: Current dynamic renderEngine type=0
+12-09 17:09:17.197 26367 26378 D MiuiDownscaleImpl: set override inverted scale : 1.0
+12-09 17:09:17.198 26367 26367 I HardwareRenderer: Process RenderPipelineType: 2
+12-09 17:09:17.198 26367 26367 I RENDER_TURBO: onActivityThreadCreate not in white list, pkg=com.rottr.android, renderType=2
+12-09 17:09:17.204 26367 26367 I HWUI    : Using FreeType backend (prop=Auto)
+12-09 17:09:17.239 26367 26367 D ActivityThread: setEmbeddedParam packageName=com.rottr.android processName=com.rottr.android isEmbedded=false isIsolated=false
+12-09 17:09:17.243 26367 26367 D nativeloader: Configuring clns-10 for other apk /data/app/~~kdjPLZv4t_owH_KTCpUJdw==/com.rottr.android-GqMI6-BmJQsuduw0-y0WNg==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~kdjPLZv4t_owH_KTCpUJdw==/com.rottr.android-GqMI6-BmJQsuduw0-y0WNg==/lib/arm64:/data/app/~~kdjPLZv4t_owH_KTCpUJdw==/com.rottr.android-GqMI6-BmJQsuduw0-y0WNg==/base.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand:/data/user/0/com.rottr.android
+12-09 17:09:17.250 26367 26367 D MiuiMonitorThread: Shared singleton Thread for stability monitor start
+12-09 17:09:17.252 26367 26367 I Perf    : Connecting to perf service.
+12-09 17:09:17.253 26367 26378 D AppScoutStateMachine: 26367-ScoutStateMachinecreated
+12-09 17:09:17.254 26367 26367 D HWUI    : [HWUI] Flag vulkan_enhance_pipeline_cache enabled
+12-09 17:09:17.254 26367 26367 D HWUI    : [HWUI] EnhanceVkPipelineCache is enabled
+12-09 17:09:17.254 26367 26367 D HWUI    : [HWUI] EnhanceVkPipelineCache runtime=true, cacheType=0, saveImmediately=false, useInfoInterval=43200s, dataInterval=43200s, dataSizeThreshold=2048KB
+12-09 17:09:17.254 26367 26367 D HWUI    : [HWUI] Flag ddre disabled
+12-09 17:09:17.254 26367 26367 D HWUI    : ARCHI_PipelineCache, com.rottr.android prewarm pipeline cache sha256 not available, use app cache
+12-09 17:09:17.256 26367 26367 I ActivityThread: TrafficStats init done
+12-09 17:09:17.261 26367 26367 D nativeloader: Load libmirim_jni.so using system ns (caller=/system_ext/framework/miui-framework.jar): ok
+12-09 17:09:17.262 26367 26367 I ComputilityLevel: getComputilityLevel(): 5
+12-09 17:09:17.262 26367 26367 I ActivityThread: Miui Feature Init done
+12-09 17:09:17.264 26367 26367 D ResMonitorStub: The current process type is: third_party_app, process name is: com.rottr.android
+12-09 17:09:17.267 26367 26367 I ComputilityLevel: getComputilityLevelV2(): 3
+12-09 17:09:17.269 26367 26367 D HWUI    : [HWUI] Flag vulkan_enhance_pipeline_cache enabled
+12-09 17:09:17.269 26367 26367 D HWUI    : [HWUI] EnhanceVkPipelineCache is enabled
+12-09 17:09:17.269 26367 26367 D HWUI    : [HWUI] EnhanceVkPipelineCache runtime=true, cacheType=0, saveImmediately=false, useInfoInterval=43200s, dataInterval=43200s, dataSizeThreshold=2048KB
+12-09 17:09:17.269 26367 26367 D HWUI    : [HWUI] Flag ddre disabled
+12-09 17:09:17.269 26367 26367 D m.rottr.android: blurUtils, initBackgroundBlurMinInterval processName(com.rottr.android), inWhiteLists(0)
+12-09 17:09:17.272 26367 26403 I DisplayManager: Choreographer implicitly registered for the refresh rate.
+12-09 17:09:17.273 26367 26403 D vulkan  : searching for layers in '/data/app/~~kdjPLZv4t_owH_KTCpUJdw==/com.rottr.android-GqMI6-BmJQsuduw0-y0WNg==/lib/arm64'
+12-09 17:09:17.273 26367 26403 D vulkan  : searching for layers in '/data/app/~~kdjPLZv4t_owH_KTCpUJdw==/com.rottr.android-GqMI6-BmJQsuduw0-y0WNg==/base.apk!/lib/arm64-v8a'
+12-09 17:09:17.279 26367 26403 I AdrenoVK-0: ===== BEGIN DUMP OF OVERRIDDEN SETTINGS =====
+12-09 17:09:17.279 26367 26403 I AdrenoVK-0: ===== END DUMP OF OVERRIDDEN SETTINGS =====
+12-09 17:09:17.282 26367 26403 D qdgralloc: Fetching IMapper5 from QtiMapper5
+12-09 17:09:17.286 26367 26403 I SnapAlloc: Graphics lib is available
+12-09 17:09:17.289 26367 26403 I Adreno-UNKNOWN: Using previously loaded IMapper library.
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: QUALCOMM build          : 7cd9369a93, I3835602fb2
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Build Date              : 05/26/26
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Shader Compiler Version : E031.47.18.56
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Local Branch            : 
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Remote Branch           : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.15.4.0.11.00.00.1088.862
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Remote Branch           : NONE
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Reconstruct Branch      : NOTHING
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Build Config            : S P 18.0.0 AArch64
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Driver Path             : /vendor/lib64/hw/vulkan.adreno.so
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Driver Version          : 0800.75.1
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: PFP                     : 0x01500081
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: ME                      : 0x01500022
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Application Name    : android framework
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Process Name        : com.rottr.android
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Application Version : 0x00000000
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Engine Name         : android framework
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Engine Version      : 0x00000000
+12-09 17:09:17.291 26367 26403 I AdrenoVK-0: Api Version         : 0x00401000
+12-09 17:09:17.294 26367 26403 E HWUI    : ARCHI_PipelineCache, LoadPipelineInfoFile /data/user_de/0/com.rottr.android/cache/com.android.vulkan.pipelineinfo failed
+12-09 17:09:17.294 26367 26403 D HWUI    : [HWUI] Flag vulkan_enhance_pipeline_cache enabled
+12-09 17:09:17.294 26367 26403 D HWUI    : [HWUI] EnhanceVkPipelineCache is enabled
+12-09 17:09:17.294 26367 26403 D HWUI    : [HWUI] EnhanceVkPipelineCache runtime=true, cacheType=0, saveImmediately=false, useInfoInterval=43200s, dataInterval=43200s, dataSizeThreshold=2048KB
+12-09 17:09:17.294 26367 26403 D HWUI    : [HWUI] Flag ddre disabled
+12-09 17:09:17.294 26367 26403 D SKIA    : [Skia] EnhanceVkPipelineCache is true
+12-09 17:09:17.299 26367 26367 D nativeloader: Load libforcedarkimpl.so using system ns (caller=/system_ext/framework/miui-framework.jar): ok
+12-09 17:09:17.299 26367 26367 D HWUI    : JNI_OnLoad success
+12-09 17:09:17.302 26367 26367 I SkJpegCodec: [mId: 0] skia-debug SkJpegCodec::+SkJpegCodec
+12-09 17:09:17.303 26367 26367 D HWUI    : ImageDecoder_nDecodeBitmap: width = 2400, height = 1080, encodedFormat = 3
+12-09 17:09:17.303 26367 26367 I SkJpegCodec: [mId: 0] skia-debug SkJpegCodec::onGetPixels: dstRowBytes = 9600, 
+12-09 17:09:17.303 26367 26367 I SkJpegCodec: dstInfo: SkImageInfo: {IsRGB = 1, ColorType = 4, AlphaType = 1, Dimensions.width = 2400, Dimensions.height = 1080};
+12-09 17:09:17.315 26367 26367 I SkJpegCodec: [mId: 0] skia-debug SkJpegCodec::onGetPixels ends with rowsDecodec = 1080
+12-09 17:09:17.315 26367 26367 I SkJpegCodec: [mId: 0] skia-debug onGetGainmapInfo returns false
+12-09 17:09:17.318 26367 26367 D CompatChangeReporter: Compat change id reported: 377864165; UID 10544; state: ENABLED
+12-09 17:09:17.320 26367 26367 D DecorViewStubImpl: updateOutlineFromOutside mDecorView = com.android.internal.policy.DecorView{bfaefbb V.E...... R.....ID 0,0-0,0}[], radii = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+12-09 17:09:17.339 26367 26367 D Activity: Activity = ActivityInfo{c2cef0 com.rottr.android.RottrLauncher}, Resume onConfigurationChanged = {1.0 470mcc1mnc [en_US] ldltr sw394dp w853dp h394dp 520dpi nrml long compactNeeded hdr widecg land finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 2772, 1280) mAppBounds=Rect(0, 0 - 2772, 1280) mMaxBounds=Rect(0, 0 - 2772, 1280) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_90 mInSplitScreen=false letterBoxed=false foScaled=false isSpecificEmbedded=false embeddingScale=1.0 embeddingStatusBarHeight=0} as.2 s.3 fontWeightAdjustment=0/d/o themeChanged=0 themeChangedFlags=0 display=0 extraData = Bundle[{}] screenType=0/o}
+12-09 17:09:17.346 26367 26367 I InterceptorProxy-Helper: registerContentObserver success for com.rottr.android.RottrLauncher@3433dab, uri:content_catcher_status
+12-09 17:09:17.347 26367 26367 I InterceptorProxy-Helper: registerContentObserver success for com.rottr.android.RottrLauncher@3433dab, uri:content_catcher_global_collect_status
+12-09 17:09:17.347 26367 26367 I InterceptorProxy: registerUIAgentListener ComponentInfo{com.rottr.android/com.rottr.android.RottrLauncher}, uid:10544
+12-09 17:09:17.353 26367 26367 D RenderLite: trim renderNode enable: false
+12-09 17:09:17.355 26367 26367 D FramePredict: FramePredict init: true
+12-09 17:09:17.355 26367 26367 D FramePredict: init success
+12-09 17:09:17.355 26367 26367 W libc    : Access denied finding property "vendor.boostfwk.frameprefetcher"
+12-09 17:09:17.356 26367 26417 E FramePredict: registerContentObserver fail
+12-09 17:09:17.356 26367 26417 E FramePredict: serviceBinder is null
+12-09 17:09:17.357 26367 26367 E MI-PreRender: init cloud whiteList failed
+12-09 17:09:17.358 26367 26367 W libc    : Access denied finding property "ro.vendor.qos.v1.enable"
+12-09 17:09:17.361 26367 26403 D HWUI    : TAG_DDRE, CanvasContext::setDdreActivities: 
+12-09 17:09:17.363 26367 26367 D backgroundBlur: VRI.recordMiBlurUsedStatus mMiBlurUsed:false, size(0|0), win:com.rottr.android/com.rottr.android.RottrLauncher
+12-09 17:09:17.363 26367 26367 D FirstFrameSpeedUp: bls: [com.xcj.hm.kangfuyixue, jp.co.jibunbank.jibunmain]
+12-09 17:09:17.363 26367 26367 I ViewRootImpl: com.rottr.android/com.rottr.android.RottrLauncher use first frame acceleration
+12-09 17:09:17.370 26367 26367 D WindowOnBackDispatcher: setTopOnBackInvokedCallback (unwrapped): android.app.Activity$$ExternalSyntheticLambda0@94c0f4d
+12-09 17:09:17.371 26367 26367 D VRI[RottrLauncher]: WindowInsets changed: 2772x1280 statusBars:[0,135,0,0] navigationBars:[0,0,0,65] mandatorySystemGestures:[0,135,0,65] 
+12-09 17:09:17.381 26367 26367 I Surface : Creating surface for consumer unnamed-26367-0 with slotExpansion=1 for 64 slots
+12-09 17:09:17.382 26367 26367 I Surface : Creating surface for consumer VRI[RottrLauncher]#0(BLAST Consumer)0 with slotExpansion=1 for 64 slots
+12-09 17:09:17.384 26367 26367 D VRI[RottrLauncher]: vri.Setup new sync=wmsSync-VRI[RottrLauncher]#0
+12-09 17:09:17.388 26367 26425 E FramePredict: TAG
+12-09 17:09:17.388 26367 26403 I AdrenoUtils: <ReadGpuID:366>: Reading chip ID through GSL
+12-09 17:09:17.395 26367 26403 D SKIA    : [Skia] MiPipelineUploadCounter restored: 0 bytes
+12-09 17:09:17.395 26367 26403 I SKIA    : [Skia] ARCHI_PipelineCache, buildType: user, version: OS4.0.4.0.XOLCNXM, is user build: true
+12-09 17:09:17.395 26367 26403 I SKIA    : [Skia] ARCHI_PipelineCache, version: OS4.0.4.0.XOLCNXM, buildType: user, is stable: true, isUserBuild: true
+12-09 17:09:17.395 26367 26403 D SKIA    : [Skia] MiIsPipelineUploaderEnabled: false (external release)
+12-09 17:09:17.395 26367 26403 I HWUI    : get: no pipeline info entry found for key of size 116
+12-09 17:09:17.396 26367 26403 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-09 17:09:17.396 26367 26403 D SKIA    : [MiSha256] Using ARM SHA-256 hardware acceleration
+12-09 17:09:17.397 26367 26403 I AdrenoVK-0: Shader compilation failed for shaderType: 0
+12-09 17:09:17.397 26367 26403 I AdrenoVK-0: Pipeline create failed
+12-09 17:09:17.407 26367 26403 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 10.55 ms.
+12-09 17:09:17.407 26367 26403 I HWUI    : get: no pipeline info entry found for key of size 88
+12-09 17:09:17.408 26367 26403 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-09 17:09:17.408 26367 26403 I AdrenoVK-0: Shader compilation failed for shaderType: 0
+12-09 17:09:17.408 26367 26403 I AdrenoVK-0: Pipeline create failed
+12-09 17:09:17.412 26367 26403 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 4.40 ms.
+12-09 17:09:17.412 26367 26403 I HWUI    : get: no pipeline info entry found for key of size 108
+12-09 17:09:17.412 26367 26403 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-09 17:09:17.412 26367 26403 I AdrenoVK-0: Shader compilation failed for shaderType: 0
+12-09 17:09:17.412 26367 26403 I AdrenoVK-0: Pipeline create failed
+12-09 17:09:17.417 26367 26403 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 4.39 ms.
+12-09 17:09:17.418 26367 26403 D m.rottr.android: MWDF parse error: No such file or directory
+12-09 17:09:17.419 26367 26367 D VRI[RottrLauncher]: vri.reportDrawFinished 1 0 Rect(0, 0 - 2772, 1280)
+12-09 17:09:17.420 26367 26403 D HWUI    : [HWUI] Flag vulkan_enhance_pipeline_cache enabled
+12-09 17:09:17.420 26367 26403 D HWUI    : [HWUI] EnhanceVkPipelineCache is enabled
+12-09 17:09:17.420 26367 26403 D HWUI    : [HWUI] EnhanceVkPipelineCache runtime=true, cacheType=0, saveImmediately=false, useInfoInterval=43200s, dataInterval=43200s, dataSizeThreshold=2048KB
+12-09 17:09:17.420 26367 26403 D HWUI    : [HWUI] Flag ddre disabled
+12-09 17:09:17.443 26367 26367 I HandWritingStubImpl: refreshLastKeyboardType: 1
+12-09 17:09:17.444 26367 26367 I HandWritingStubImpl: getCurrentKeyboardType: 1
+12-09 17:09:17.446 26367 26367 D InsetsController: hide(ime())
+12-09 17:09:17.446 26367 26367 I ImeTracker: com.rottr.android:467e3786: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-09 17:09:17.449 26367 26367 I Choreographer: first vsync insert message into MessageQueue Head
+12-09 17:09:17.450 26367 26367 D InsetsController: com.rottr.android/com.rottr.android.RottrLauncher hide: statusBars navigationBars captionBar android.view.InsetsController@14ef75a android.view.InsetsController.applyAnimation:2190 android.view.InsetsController.applyAnimation:2160 android.view.InsetsController.hide:1521 android.view.InsetsController.hide:1460 android.view.ViewRootImpl.controlInsetsForCompatibility:4592 android.view.ViewRootImpl.performTraversals:5280 
+12-09 17:09:17.450 26367 26367 D InsetsController: Setting requestedVisibleTypes to 496 (was 503)
+12-09 17:09:17.452 26367 26428 D InsetsController: default animation onReady types: 3 controller=android.view.InsetsAnimationControlImpl@8712281
+12-09 17:09:17.452 26367 26428 D ViewRootImplStubImpl: requestedTypes: 7
+12-09 17:09:17.453 26367 26367 D VRI[RottrLauncher]: getMiuiFreeformStackInfo mTmpFrames.miuiFreeFormStackInfo: null
+12-09 17:09:17.454 26367 26428 D ViewRootImplStubImpl: notifyImeAnimEvent: isForShow = false, isAnimStart = true, has context = true, has AutofillManager = true, isMiuiAnim = false
+12-09 17:09:17.454 26367 26367 D VRI[RottrLauncher]: WindowInsets changed: statusBars:null navigationBars:null 
+12-09 17:09:17.456 26367 26367 I HandWritingStubImpl: getCurrentKeyboardType: 1
+12-09 17:09:17.599 26367 26426 D libEGL  : Post task 1
+12-09 17:09:17.599 26367 26434 D libEGL  : Worker thread start 489139489984
+12-09 17:09:17.599 26367 26434 D libEGL  : Run task 1
+12-09 17:09:17.801 26367 26428 D InsetsAnimationCtrlImpl: notifyFinished shown: false, currentAlpha: 1.000000, currentInsets: Insets{left=0, top=0, right=0, bottom=0}
+12-09 17:09:17.802 26367 26428 D InsetsAnimationCtrlImpl: Animation finished abruptly.
+12-09 17:09:17.802 26367 26367 D InsetsController: cancelAnimation of types:3 animType:1 host:com.rottr.android/com.rottr.android.RottrLauncher invokeCallback=false
+12-09 17:09:17.802 26367 26428 D InsetsController: onAnimationFinish showOnFinish: false
+12-09 17:09:17.802 26367 26367 D InsetsController: notifyFinished. shown: false runner=android.view.InsetsAnimationThreadControlRunner@a6d767
+12-09 17:09:17.808 26367 26428 W InteractionJankMonitor: Initializing without READ_DEVICE_CONFIG permission. enabled=false, interval=1, missedFrameThreshold=3, frameTimeThreshold=64, package=com.rottr.android
+12-09 17:09:17.808 26367 26428 D ViewRootImplStubImpl: notifyImeAnimEvent: isForShow = false, isAnimStart = false, has context = true, has AutofillManager = true, isMiuiAnim = false
+12-09 17:09:17.820 26367 26367 D VRI[RottrLauncher]: vri.Setup new sync=wmsSync-VRI[RottrLauncher]#2
+12-09 17:09:17.821 26367 26367 D VRI[RottrLauncher]: vri.reportDrawFinished 2 2 Rect(0, 0 - 2772, 1280)
+12-09 17:09:18.133 26367 26372 I m.rottr.android: Compiler allocated 6830KB to compile void android.view.ViewRootImpl.performTraversals(long)
+12-09 17:09:21.294 26367 26367 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.rottr.android/com.rottr.android.RottrLauncher', { action=ACTION_DOWN, id[0]=0, pointerCount=1, eventTime=54920628, downTime=54920628, phoneEventTime=1796814561287 } moveCount:0
+12-09 17:09:21.303 26367 26367 D VRI[RottrLauncher]: getMiuiFreeformStackInfo mTmpFrames.miuiFreeFormStackInfo: null
+12-09 17:09:21.358 26367 26367 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.rottr.android/com.rottr.android.RottrLauncher', { action=ACTION_UP, id[0]=0, pointerCount=1, eventTime=54920695, downTime=54920628, phoneEventTime=1796814561354 } moveCount:0
+12-09 17:09:21.385 26367 26367 I InterceptorProxy: unregisterUIAgentListener ComponentInfo{com.rottr.android/com.rottr.android.RottrLauncher}: com.rottr.android~10544
+12-09 17:09:22.023 26367 26367 D VRI[RottrLauncher]: visibilityChanged oldVisibility=true newVisibility=false
+12-09 17:09:22.023 26367 26367 D ViewRootImpl: Dark Mode mAppVisible = false
+12-09 17:09:22.029 26367 26403 D BufferQueueProducer: [VRI[RottrLauncher]#0(BLAST Consumer)0](id:66ff00000000,api:1,p:26367,c:26367) disconnect: api 1 (caller=26367)
+12-09 17:09:22.032 26367 26367 D VRI[RottrLauncher]: getMiuiFreeformStackInfo mTmpFrames.miuiFreeFormStackInfo: null
+12-09 17:09:22.033 26367 26367 W libbinder.Binder: Binder 0xb400007406a87cb0 destroyed after setInheritRt before being parceled.
+12-09 17:09:22.033 26367 26367 D BufferQueueConsumer: [VRI[RottrLauncher]#0(BLAST Consumer)0](id:66ff00000000,api:0,p:-1,c:26367) disconnect: caller 26367
+12-09 17:09:23.396 26367 26367 D ViewRootImpl: Dark Mode mAppVisible = true
+12-09 17:09:23.405 26367 26367 D ViewRootImpl: Skipping stats log for color mode
+12-09 17:09:23.405 26367 26367 D Activity: Activity = ActivityInfo{c2cef0 com.rottr.android.RottrLauncher}, Resume onConfigurationChanged = {1.0 470mcc1mnc [en_US] ldltr sw394dp w853dp h394dp 520dpi nrml long compactNeeded hdr widecg land finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 2772, 1280) mAppBounds=Rect(0, 0 - 2772, 1280) mMaxBounds=Rect(0, 0 - 2772, 1280) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_90 mInSplitScreen=false letterBoxed=false foScaled=false isSpecificEmbedded=false embeddingScale=1.0 embeddingStatusBarHeight=0} as.2 s.3 fontWeightAdjustment=0/d/o themeChanged=0 themeChangedFlags=0 display=0 extraData = Bundle[{}] screenType=0/o}
+12-09 17:09:23.406 26367 26367 I InterceptorProxy-Helper: registerContentObserver success for com.rottr.android.RottrLauncher@3433dab, uri:content_catcher_status
+12-09 17:09:23.407 26367 26367 I InterceptorProxy-Helper: registerContentObserver success for com.rottr.android.RottrLauncher@3433dab, uri:content_catcher_global_collect_status
+12-09 17:09:23.407 26367 26367 I InterceptorProxy: registerUIAgentListener ComponentInfo{com.rottr.android/com.rottr.android.RottrLauncher}, uid:10544
+12-09 17:09:23.414 26367 26367 I Surface : Creating surface for consumer unnamed-26367-1 with slotExpansion=1 for 64 slots
+12-09 17:09:23.414 26367 26367 I Surface : Creating surface for consumer VRI[RottrLauncher]#1(BLAST Consumer)1 with slotExpansion=1 for 64 slots
+12-09 17:09:23.415 26367 26367 D VRI[RottrLauncher]: vri.Setup new sync=wmsSync-VRI[RottrLauncher]#5
+12-09 17:09:23.416 26367 26403 E m.rottr.android: FrameInsert open fail: No such file or directory
+12-09 17:09:23.417 26367 26403 D m.rottr.android: MWDF parse error: No such file or directory
+12-09 17:09:23.417 26367 26367 D VRI[RottrLauncher]: vri.reportDrawFinished 4 2 Rect(0, 0 - 2772, 1280)
+12-09 17:09:23.428 26367 26367 D InsetsController: com.rottr.android/com.rottr.android.RottrLauncher hide: statusBars navigationBars android.view.InsetsController@14ef75a android.view.InsetsController.applyAnimation:2190 android.view.InsetsController.applyAnimation:2160 android.view.InsetsController.onControlsChanged:1312 android.view.ViewRootImpl.onActiveControlsChanged:3420 android.view.ViewRootImpl.handleInsetsControlChanged:3380 android.view.ViewRootImpl$W.insetsControlChanged:14936 
+12-09 17:09:23.429 26367 26428 D InsetsController: default animation onReady types: 3 controller=android.view.InsetsAnimationControlImpl@ffca1ae
+12-09 17:09:23.429 26367 26428 D ViewRootImplStubImpl: requestedTypes: 3
+12-09 17:09:23.429 26367 26428 D ViewRootImplStubImpl: notifyImeAnimEvent: isForShow = false, isAnimStart = true, has context = true, has AutofillManager = true, isMiuiAnim = false
+12-09 17:09:23.445 26367 26367 I HandWritingStubImpl: refreshLastKeyboardType: 1
+12-09 17:09:23.445 26367 26367 I HandWritingStubImpl: getCurrentKeyboardType: 1
+12-09 17:09:23.447 26367 26367 D InsetsController: hide(ime())
+12-09 17:09:23.447 26367 26367 I ImeTracker: com.rottr.android:6739b759: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-09 17:09:23.777 26367 26428 D InsetsAnimationCtrlImpl: notifyFinished shown: false, currentAlpha: 1.000000, currentInsets: Insets{left=0, top=0, right=0, bottom=0}
+12-09 17:09:23.778 26367 26428 D InsetsAnimationCtrlImpl: Animation finished abruptly.
+12-09 17:09:23.778 26367 26367 D InsetsController: cancelAnimation of types:3 animType:1 host:com.rottr.android/com.rottr.android.RottrLauncher invokeCallback=false
+12-09 17:09:23.778 26367 26428 D InsetsController: onAnimationFinish showOnFinish: false
+12-09 17:09:23.778 26367 26428 D ViewRootImplStubImpl: notifyImeAnimEvent: isForShow = false, isAnimStart = false, has context = true, has AutofillManager = true, isMiuiAnim = false
+12-09 17:09:23.778 26367 26367 D InsetsController: notifyFinished. shown: false runner=android.view.InsetsAnimationThreadControlRunner@7d912dc
+12-09 17:09:23.976 26367 26367 D VRI[RottrLauncher]: vri.Setup new sync=wmsSync-VRI[RottrLauncher]#7
+12-09 17:09:23.977 26367 26367 D VRI[RottrLauncher]: vri.reportDrawFinished 5 5 Rect(0, 0 - 2772, 1280)
+12-09 17:09:24.119 26367 26367 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.rottr.android/com.rottr.android.RottrLauncher', { action=ACTION_DOWN, id[0]=0, pointerCount=1, eventTime=54923459, downTime=54923459, phoneEventTime=1796814564118 } moveCount:0
+12-09 17:09:24.119 26367 26367 D VRI[RottrLauncher]: getMiuiFreeformStackInfo mTmpFrames.miuiFreeFormStackInfo: null
+12-09 17:09:24.201 26367 26367 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.rottr.android/com.rottr.android.RottrLauncher', { action=ACTION_UP, id[0]=0, pointerCount=1, eventTime=54923542, downTime=54923459, phoneEventTime=1796814564200 } moveCount:0
+12-09 17:09:24.221 26367 26367 I InterceptorProxy: unregisterUIAgentListener ComponentInfo{com.rottr.android/com.rottr.android.RottrLauncher}: com.rottr.android~10544
+loading libSDL3.so
+loaded libSDL3.so
+loading libmain.so
+loaded libmain.so
