@@ -39,6 +39,8 @@ This roadmap follows the current ReXGlue implementation documented in [REXGLUE_P
 
 **Acceptance evidence:** workflow log showing the cache-hit message, 19 restored libraries, skipped native build, and successful APK packaging. A first-run cache save is not proof of a cache hit.
 
+**Status:** ⏳ IN PROGRESS — Current CI run (f830c73) is a cache MISS (rottr_hooks.cpp changed). Waiting for completion to populate cache, then will trigger cache-hit verification.
+
 ## Milestone 2 — Fix Android Vulkan initialization
 
 1. Search the ReXGlue SDK source and Android patch for the exact error string:
@@ -55,6 +57,18 @@ This roadmap follows the current ReXGlue implementation documented in [REXGLUE_P
 
 **Acceptance evidence:** device log proving Android surface creation, presentation support, swapchain creation, and successful `rexgpu` initialization. An APK build alone does not pass this milestone.
 
+**Status:** 🔧 PARTIAL — Diagnostic hooks implemented in `android/project/src/rottr_hooks.cpp`:
+- `RottrHook_GetRequiredVulkanInstanceExtensions()` — returns VK_KHR_surface, VK_KHR_android_surface, VK_EXT_debug_utils
+- `RottrHook_CreateVulkanSurface()` — uses SDL_Vulkan_CreateSurface
+- `RottrHook_OnVulkanInstanceCreated()` — logs instance extensions, API version
+- `RottrHook_OnPhysicalDeviceSelected()` — logs device properties, extensions, features
+- `RottrHook_OnSurfaceCreated()` — logs surface capabilities, formats, present modes
+- `RottrHook_GetPhysicalDeviceFeatures()` — enables Xenos-required features
+- `RottrHook_ReserveGuestMemory()` — reserves 4 GiB at 0x82000000
+- `RottrHook_ResolveXboxImport()` — stubs for kernel/XAM imports
+
+Awaiting device logs from APK test to identify exact failure.
+
 ## Milestone 3 — Prove the base game reaches its entry point
 
 1. Verify the app can read and enumerate the user's ISO without copying it into the repository or APK.
@@ -66,6 +80,14 @@ This roadmap follows the current ReXGlue implementation documented in [REXGLUE_P
 7. Repeat: capture log, identify first failing operation, implement one fix, rebuild, and retest.
 
 **Acceptance evidence:** device log showing successful XEX loading, guest memory setup, entry-point dispatch, and execution beyond the first guest initialization calls.
+
+**Status:** 🔧 PARTIAL — Infrastructure in place:
+- `runtime/src/android/jni_bridge.cpp` — loads XEX, maps guest memory, binds imports via `xbox_import_resolver`
+- `android/project/main.cpp` — `RottrApp` extends `rex::app::TitleApp`, configures game_root, log path
+- `runtime/src/xbox/xbox_import_resolver.cpp` — 30 handler implementations for XBOXKRNL/xam.xex
+- `android/project/src/rottr_hooks.cpp` — `RottrHook_ReserveGuestMemory()` reserves 4 GiB at 0x82000000
+
+Awaiting Vulkan initialization (Milestone 2) to proceed to device testing.
 
 ## Milestone 4 — Complete runtime compatibility needed for boot
 
