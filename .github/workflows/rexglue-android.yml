@@ -18,7 +18,22 @@ defaults:
     shell: bash
 
 jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure host tests
+        run: cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Debug
+      - name: Build host tests
+        run: cmake --build build/host --parallel 2
+      - name: Run host tests
+        run: ctest --test-dir build/host --output-on-failure
+
   build:
+    needs: host-tests
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     container:
