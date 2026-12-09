@@ -13,6 +13,10 @@ concurrency:
   group: rottr-android-apk
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build:
     runs-on: ubuntu-24.04
