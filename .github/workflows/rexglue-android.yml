@@ -51,7 +51,12 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
       CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_MAXSIZE: 8G
+      CCACHE_MAXSIZE: 5G
+      CCACHE_COMPRESS: "1"
+      CCACHE_COMPRESSLEVEL: "3"
+      # A fresh checkout gives every file a new mtime/ctime; hash contents instead, so
+      # unchanged sources still hit the cache and only changed files recompile.
+      CCACHE_SLOPPINESS: include_file_mtime,include_file_ctime,time_macros,pch_defines
     steps:
       - name: Checkout public Android project
         uses: actions/checkout@v4
@@ -76,13 +81,19 @@ jobs:
           path: private-source
           persist-credentials: false
 
+      # Dirty-build cache: ccache stores every compiled object by the hash of its
+      # preprocessed input and flags. A new run restores the newest cache, so only
+      # files whose source, headers or flags changed are compiled again; the rest are
+      # copied from the cache in milliseconds. It is saved even when the build fails
+      # or times out, so a long first build is never lost.
       - name: Restore Android compiler cache
-        uses: actions/cache@v4
+        id: ccache-restore
+        uses: actions/cache/restore@v4
         with:
           path: .ccache
-          key: android-ccache-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
+          key: android-ccache-v2-${{ runner.os }}-${{ github.run_id }}
           restore-keys: |
-            android-ccache-${{ runner.os }}-${{ github.ref_name }}-
+            android-ccache-v2-${{ runner.os }}-
             android-ccache-${{ runner.os }}-
 
       - name: Verify container toolchain
@@ -148,7 +159,9 @@ jobs:
             android/proot-android-arm64.toolchain.cmake \
             patches/rexglue-sdk-android.patch \
             patches/rexglue-sdk-android-surface.patch | sha256sum | cut -d' ' -f1)
-          private_source=$(git -C private-source rev-parse HEAD)
+          # Hash of the generated PPC sources only, so unrelated commits to the private
+          # repository (docs, notes, tools) no longer invalidate the prebuilt libraries.
+          private_source=$(git -C private-source rev-parse HEAD:rottr-rex/generated/decrypted_default)
           rexglue_sdk=$(git -C "$REXSDK_DIR" rev-parse HEAD)
           clang_version=$(clang++-20 --version | head -n 1)
           native_key=$(printf '%s\n' "$private_source" "$rexglue_sdk" "$android_inputs" \
@@ -183,8 +196,24 @@ jobs:
           ROTTR_PROJECT: ${{ github.workspace }}/android/project
           ROTTR_XEX: ${{ github.workspace }}/private-source/decrypted_default.xex
           ROTTR_NATIVE_BUILD: ${{ github.workspace }}/android/project/out/build/android-arm64-ci
-          JOBS: "2"
-        run: bash android/setup-proot.sh
+        run: |
+          ccache --zero-stats
+          bash android/setup-proot.sh
+          ccache --show-stats
+
+      - name: Save Android compiler cache
+        if: always() && steps.native-cache.outputs.hit != 'true' && steps.ccache-restore.outcome == 'success'
+        run: |
+          ccache --evict-older-than 14d || true
+          ccache --show-stats || true
+          du -sh .ccache || true
+
+      - name: Upload Android compiler cache
+        if: always() && steps.native-cache.outputs.hit != 'true' && steps.ccache-restore.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: android-ccache-v2-${{ runner.os }}-${{ github.run_id }}
 
       - name: Package APK from private prebuilt libraries
         if: steps.native-cache.outputs.hit == 'true'
