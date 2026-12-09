@@ -73,8 +73,12 @@ if [ ! -f "$proj/rottr_manifest.toml" ]; then
   "$host_tool" init --project-name rottr --xex-path "$xex" --project-root "$proj"
 fi
 # main.cpp defines SDL_main on Android; CMakeLists makes it libmain.so.
-cp "$repo/android/project/main.cpp" "$proj/src/main.cpp"
-cp "$repo/android/project/CMakeLists.txt" "$proj/CMakeLists.txt"
+if [ "$repo/android/project/main.cpp" != "$proj/src/main.cpp" ]; then
+  cp "$repo/android/project/main.cpp" "$proj/src/main.cpp"
+fi
+if [ "$repo/android/project/CMakeLists.txt" != "$proj/CMakeLists.txt" ]; then
+  cp "$repo/android/project/CMakeLists.txt" "$proj/CMakeLists.txt"
+fi
 
 step "arm64-v8a cross-build (this is the long one)"
 cmake -S "$proj" -B "$build" -G Ninja \

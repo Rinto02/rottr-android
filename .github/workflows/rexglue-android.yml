@@ -84,9 +84,16 @@ jobs:
           test -d "$REXSDK_DIR/.git"
           git -C "$REXSDK_DIR" describe --tags --exact-match
 
+      - name: Stage private generated PPC sources into public build project
+        run: |
+          set -euo pipefail
+          mkdir -p android/project/generated
+          rm -rf android/project/generated/decrypted_default
+          cp -a private-source/rottr-rex/generated/decrypted_default android/project/generated/
+
       - name: Point generated manifest at private XEX checkout
         env:
-          ROTTR_PROJECT: ${{ github.workspace }}/private-source/rottr-rex
+          ROTTR_PROJECT: ${{ github.workspace }}/android/project
         run: |
           test -f "$ROTTR_PROJECT/generated/decrypted_default/sources.cmake"
           test -f "$GITHUB_WORKSPACE/private-source/decrypted_default.xex"
@@ -110,7 +117,7 @@ jobs:
         id: native-cache
         env:
           GH_TOKEN: ${{ secrets.ROTTR_PPC_TOKEN }}
-          ROTTR_NATIVE_BUILD: ${{ github.workspace }}/private-source/rottr-rex/out/build/android-arm64-ci
+          ROTTR_NATIVE_BUILD: ${{ github.workspace }}/android/project/out/build/android-arm64-ci
         run: |
           set -euo pipefail
           tag=android-native-prebuilt-arm64-v1
@@ -154,23 +161,23 @@ jobs:
       - name: Build ReXGlue runtime and APK
         if: steps.native-cache.outputs.hit != 'true'
         env:
-          ROTTR_PROJECT: ${{ github.workspace }}/private-source/rottr-rex
+          ROTTR_PROJECT: ${{ github.workspace }}/android/project
           ROTTR_XEX: ${{ github.workspace }}/private-source/decrypted_default.xex
-          ROTTR_NATIVE_BUILD: ${{ github.workspace }}/private-source/rottr-rex/out/build/android-arm64-ci
+          ROTTR_NATIVE_BUILD: ${{ github.workspace }}/android/project/out/build/android-arm64-ci
           JOBS: "2"
         run: bash android/setup-proot.sh
 
       - name: Package APK from private prebuilt libraries
         if: steps.native-cache.outputs.hit == 'true'
         env:
-          ROTTR_NATIVE_BUILD: ${{ github.workspace }}/private-source/rottr-rex/out/build/android-arm64-ci
+          ROTTR_NATIVE_BUILD: ${{ github.workspace }}/android/project/out/build/android-arm64-ci
         run: bash android/build-apk.sh
 
       - name: Save private prebuilt Android PPC libraries
         if: steps.native-cache.outputs.hit != 'true'
         env:
           GH_TOKEN: ${{ secrets.ROTTR_PPC_TOKEN }}
-          ROTTR_NATIVE_BUILD: ${{ github.workspace }}/private-source/rottr-rex/out/build/android-arm64-ci
+          ROTTR_NATIVE_BUILD: ${{ github.workspace }}/android/project/out/build/android-arm64-ci
         run: |
           set -euo pipefail
           tag=android-native-prebuilt-arm64-v1
