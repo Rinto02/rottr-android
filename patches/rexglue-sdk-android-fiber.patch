@@ -1,0 +1,56 @@
+--- a/src/base/fiber_posix.cpp
++++ b/src/base/fiber_posix.cpp
+@@ -100,26 +100,46 @@
+     return nullptr;
+   }
+ 
++  // Publish the state before the thread starts: ThreadTrampoline looks it up
++  // as its first action, and a thread that ran before the insert would exit
++  // without ever waiting on its wake semaphore.
++  FiberThreadState* state_ptr = state.get();
++  {
++    std::lock_guard lock(g_states_mutex);
++    g_states.emplace(fiber.get(), std::move(state));
++  }
++
++  auto discard_state = [&] {
++    std::unique_ptr<FiberThreadState> failed;
++    {
++      std::lock_guard lock(g_states_mutex);
++      const auto it = g_states.find(fiber.get());
++      if (it != g_states.end()) {
++        failed = std::move(it->second);
++        g_states.erase(it);
++      }
++    }
++    if (failed != nullptr) {
++      sem_destroy(&failed->wake);
++    }
++  };
++
+   pthread_attr_t attributes;
+   if (pthread_attr_init(&attributes) != 0) {
+-    sem_destroy(&state->wake);
++    discard_state();
+     return nullptr;
+   }
+   constexpr size_t kMinimumStack = 256 * 1024;
+   const size_t usable_stack = stack_size > kMinimumStack ? stack_size : kMinimumStack;
+   const bool started =
+       pthread_attr_setstacksize(&attributes, usable_stack) == 0 &&
+-      pthread_create(&state->thread, &attributes, &Fiber::ThreadTrampoline, fiber.get()) == 0;
++      pthread_create(&state_ptr->thread, &attributes, &Fiber::ThreadTrampoline, fiber.get()) == 0;
+   pthread_attr_destroy(&attributes);
+   if (!started) {
+-    sem_destroy(&state->wake);
++    discard_state();
+     return nullptr;
+   }
+ 
+-  {
+-    std::lock_guard lock(g_states_mutex);
+-    g_states.emplace(fiber.get(), std::move(state));
+-  }
+   return fiber.release();
+ }
+ 

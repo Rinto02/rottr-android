@@ -62,6 +62,16 @@ else
   echo "Applied Android surface patch"
 fi
 
+# Android fiber backend: publish the host thread state before the thread starts, so a
+# fiber never loses the race against ThreadTrampoline's first lookup.
+fiber_patch="$repo/patches/rexglue-sdk-android-fiber.patch"
+if git -C "$sdk" apply --check -R "$fiber_patch" > /dev/null 2>&1; then
+  echo "Android fiber patch already applied"
+else
+  git -C "$sdk" apply "$fiber_patch" || { echo "failed to apply $fiber_patch" >&2; exit 1; }
+  echo "Applied Android fiber patch"
+fi
+
 step "preloaded Android NDK toolchain"
 [ -f "$ndk/build/cmake/android.toolchain.cmake" ] || { echo "missing Android NDK at $ndk" >&2; exit 1; }
 [ -d "$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot" ] || { echo "missing NDK sysroot" >&2; exit 1; }
