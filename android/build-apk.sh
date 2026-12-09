@@ -58,7 +58,7 @@ mkdir -p "$out/classes" "$out/dex" "$out/apk/lib/arm64-v8a"
   --min-sdk-version "$min_sdk" --target-sdk-version "$target_sdk" \
   --compile-sdk-version-code "$compile_sdk" \
   --version-code 2 --version-name 0.2 \
-  -R "$out/res.zip"
+  "$out/res.zip"
 
 # 2. Java (SDL3's activity) -> classes -> dex.
 find "$here/src/main/java" -name '*.java' > "$out/sources.txt"
