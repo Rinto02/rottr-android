@@ -11,6 +11,7 @@
 #include <vector>
 #include <string>
 #include <cstring>
+#include <cstdio>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "rottr-hooks", __VA_ARGS__)
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, "rottr-hooks", __VA_ARGS__)
@@ -37,6 +38,15 @@ bool RottrHook_ReserveGuestMemory(void** out_base, size_t* out_size);
 
 // Called by ReXGlue SDK to resolve Xbox kernel/XAM imports.
 void* RottrHook_ResolveXboxImport(const char* module_name, const char* function_name, uint32_t ordinal);
+
+// Diagnostic hook: called after Vulkan instance creation to log its properties.
+void RottrHook_OnVulkanInstanceCreated(VkInstance instance);
+
+// Diagnostic hook: called after physical device selection.
+void RottrHook_OnPhysicalDeviceSelected(VkPhysicalDevice physical_device);
+
+// Diagnostic hook: called after surface creation to log capabilities.
+void RottrHook_OnSurfaceCreated(VkInstance instance, VkSurfaceKHR surface, VkPhysicalDevice physical_device);
 
 } // extern "C"
 
@@ -105,6 +115,145 @@ void RottrHook_GetPhysicalDeviceFeatures(VkPhysicalDeviceFeatures* features) {
     features->inheritedQueries = VK_TRUE;
     
     LOGI("Physical device features configured for Xenos emulation");
+}
+
+// Diagnostic hook: called after Vulkan instance creation
+void RottrHook_OnVulkanInstanceCreated(VkInstance instance) {
+    if (!instance) {
+        LOGE("OnVulkanInstanceCreated: null instance");
+        return;
+    }
+    
+    LOGI("OnVulkanInstanceCreated: instance=%p", static_cast<void*>(instance));
+    
+    // Log enabled instance extensions
+    uint32_t ext_count = 0;
+    VkResult res = vkEnumerateInstanceExtensionProperties(nullptr, &ext_count, nullptr);
+    if (res == VK_SUCCESS && ext_count > 0) {
+        std::vector<VkExtensionProperties> ext_props(ext_count);
+        res = vkEnumerateInstanceExtensionProperties(nullptr, &ext_count, ext_props.data());
+        if (res == VK_SUCCESS) {
+            LOGI("Instance extensions (%u):", ext_count);
+            for (uint32_t i = 0; i < ext_count; ++i) {
+                LOGI("  %s (spec version %u)", ext_props[i].extensionName, ext_props[i].specVersion);
+            }
+        }
+    }
+    
+    // Log Vulkan API version
+    uint32_t api_version = 0;
+    res = vkEnumerateInstanceVersion(&api_version);
+    if (res == VK_SUCCESS) {
+        LOGI("Vulkan API version: %u.%u.%u",
+             VK_VERSION_MAJOR(api_version),
+             VK_VERSION_MINOR(api_version),
+             VK_VERSION_PATCH(api_version));
+    }
+}
+
+// Diagnostic hook: called after physical device selection
+void RottrHook_OnPhysicalDeviceSelected(VkPhysicalDevice physical_device) {
+    if (!physical_device) {
+        LOGE("OnPhysicalDeviceSelected: null physical device");
+        return;
+    }
+    
+    VkPhysicalDeviceProperties props;
+    vkGetPhysicalDeviceProperties(physical_device, &props);
+    
+    LOGI("OnPhysicalDeviceSelected: device=%p", static_cast<void*>(physical_device));
+    LOGI("  Device name: %s", props.deviceName);
+    LOGI("  API version: %u.%u.%u",
+         VK_VERSION_MAJOR(props.apiVersion),
+         VK_VERSION_MINOR(props.apiVersion),
+         VK_VERSION_PATCH(props.apiVersion));
+    LOGI("  Driver version: %u", props.driverVersion);
+    LOGI("  Vendor ID: 0x%04x", props.vendorID);
+    LOGI("  Device ID: 0x%04x", props.deviceID);
+    LOGI("  Device type: %u", props.deviceType);
+    
+    // Log device extensions
+    uint32_t ext_count = 0;
+    VkResult res = vkEnumerateDeviceExtensionProperties(physical_device, nullptr, &ext_count, nullptr);
+    if (res == VK_SUCCESS && ext_count > 0) {
+        std::vector<VkExtensionProperties> ext_props(ext_count);
+        res = vkEnumerateDeviceExtensionProperties(physical_device, nullptr, &ext_count, ext_props.data());
+        if (res == VK_SUCCESS) {
+            LOGI("  Device extensions (%u):", ext_count);
+            for (uint32_t i = 0; i < ext_count; ++i) {
+                LOGI("    %s (spec version %u)", ext_props[i].extensionName, ext_props[i].specVersion);
+            }
+        }
+    }
+    
+    // Log device features
+    VkPhysicalDeviceFeatures features;
+    vkGetPhysicalDeviceFeatures(physical_device, &features);
+    LOGI("  Device features: geometryShader=%u tessellationShader=%u shaderInt64=%u",
+         features.geometryShader, features.tessellationShader, features.shaderInt64);
+}
+
+// Diagnostic hook: called after surface creation to log capabilities
+void RottrHook_OnSurfaceCreated(VkInstance instance, VkSurfaceKHR surface, VkPhysicalDevice physical_device) {
+    if (!instance || !surface || !physical_device) {
+        LOGE("OnSurfaceCreated: null parameter (instance=%p surface=%p physical_device=%p)",
+             static_cast<void*>(instance), static_cast<void*>(surface), static_cast<void*>(physical_device));
+        return;
+    }
+    
+    LOGI("OnSurfaceCreated: instance=%p surface=%p physical_device=%p",
+         static_cast<void*>(instance), static_cast<void*>(surface), static_cast<void*>(physical_device));
+    
+    // Get surface capabilities
+    VkSurfaceCapabilitiesKHR caps;
+    VkResult res = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical_device, surface, &caps);
+    if (res == VK_SUCCESS) {
+        LOGI("  Surface capabilities:");
+        LOGI("    minImageCount: %u", caps.minImageCount);
+        LOGI("    maxImageCount: %u", caps.maxImageCount);
+        LOGI("    currentExtent: %ux%u", caps.currentExtent.width, caps.currentExtent.height);
+        LOGI("    minImageExtent: %ux%u", caps.minImageExtent.width, caps.minImageExtent.height);
+        LOGI("    maxImageExtent: %ux%u", caps.maxImageExtent.width, caps.maxImageExtent.height);
+        LOGI("    maxImageArrayLayers: %u", caps.maxImageArrayLayers);
+        LOGI("    supportedTransforms: 0x%x", caps.supportedTransforms);
+        LOGI("    currentTransform: 0x%x", caps.currentTransform);
+        LOGI("    supportedCompositeAlpha: 0x%x", caps.supportedCompositeAlpha);
+        LOGI("    supportedUsageFlags: 0x%x", caps.supportedUsageFlags);
+    } else {
+        LOGE("  vkGetPhysicalDeviceSurfaceCapabilitiesKHR failed: %d", res);
+    }
+    
+    // Get surface formats
+    uint32_t format_count = 0;
+    res = vkGetPhysicalDeviceSurfaceFormatsKHR(physical_device, surface, &format_count, nullptr);
+    if (res == VK_SUCCESS && format_count > 0) {
+        std::vector<VkSurfaceFormatKHR> formats(format_count);
+        res = vkGetPhysicalDeviceSurfaceFormatsKHR(physical_device, surface, &format_count, formats.data());
+        if (res == VK_SUCCESS) {
+            LOGI("  Surface formats (%u):", format_count);
+            for (uint32_t i = 0; i < format_count; ++i) {
+                LOGI("    format=%u colorSpace=%u", formats[i].format, formats[i].colorSpace);
+            }
+        }
+    } else {
+        LOGE("  vkGetPhysicalDeviceSurfaceFormatsKHR failed: %d", res);
+    }
+    
+    // Get present modes
+    uint32_t present_mode_count = 0;
+    res = vkGetPhysicalDeviceSurfacePresentModesKHR(physical_device, surface, &present_mode_count, nullptr);
+    if (res == VK_SUCCESS && present_mode_count > 0) {
+        std::vector<VkPresentModeKHR> present_modes(present_mode_count);
+        res = vkGetPhysicalDeviceSurfacePresentModesKHR(physical_device, surface, &present_mode_count, present_modes.data());
+        if (res == VK_SUCCESS) {
+            LOGI("  Present modes (%u):", present_mode_count);
+            for (uint32_t i = 0; i < present_mode_count; ++i) {
+                LOGI("    %u", present_modes[i]);
+            }
+        }
+    } else {
+        LOGE("  vkGetPhysicalDeviceSurfacePresentModesKHR failed: %d", res);
+    }
 }
 
 // Guest memory: reserve 4 GiB address space at the Xbox 360 base address (0x82000000)
