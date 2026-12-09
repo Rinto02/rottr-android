@@ -102,13 +102,93 @@ jobs:
           PY
           grep -n 'game_root\|file_path\|out_directory_path' "$ROTTR_PROJECT/rottr_manifest.toml"
 
+      - name: Restore private prebuilt Android PPC libraries
+        id: native-cache
+        env:
+          GH_TOKEN: ${{ secrets.ROTTR_PPC_TOKEN }}
+          ROTTR_NATIVE_BUILD: ${{ github.workspace }}/private-source/rottr-rex/out/build/android-arm64-ci
+        run: |
+          set -euo pipefail
+          tag=android-native-prebuilt-arm64-v1
+          asset=rottr-android-native-arm64.tar.gz
+          mkdir -p "$ROTTR_NATIVE_BUILD" "$RUNNER_TEMP/native-cache/extracted"
+          android_inputs=$(sha256sum \
+            android/project/CMakeLists.txt \
+            android/project/main.cpp \
+            android/setup-proot.sh \
+            android/proot-android-arm64.toolchain.cmake \
+            patches/rexglue-sdk-android.patch | sha256sum | cut -d' ' -f1)
+          private_source=$(git -C private-source rev-parse HEAD)
+          rexglue_sdk=$(git -C "$REXSDK_DIR" rev-parse HEAD)
+          clang_version=$(clang++-20 --version | head -n 1)
+          native_key=$(printf '%s\n' "$private_source" "$rexglue_sdk" "$android_inputs" \
+            "$clang_version" "NDK=r29;ABI=arm64-v8a;API=28;BUILD=Release" | sha256sum | cut -d' ' -f1)
+          echo "key=$native_key" >> "$GITHUB_OUTPUT"
+          echo "Native build fingerprint: $native_key"
+          if gh release download "$tag" --repo Rinto02/ROTTR-PPC \
+              --pattern "$asset" --dir "$RUNNER_TEMP/native-cache" 2>/dev/null; then
+            tar -xzf "$RUNNER_TEMP/native-cache/$asset" \
+              -C "$RUNNER_TEMP/native-cache/extracted"
+            cached_key=$(cat "$RUNNER_TEMP/native-cache/extracted/.rottr-native-cache-key" 2>/dev/null || true)
+            library_count=$(find "$RUNNER_TEMP/native-cache/extracted" -maxdepth 1 \
+              -type f -name 'lib*.so' | wc -l)
+            if [ "$cached_key" = "$native_key" ] && \
+               [ "$library_count" -eq 19 ] && \
+               [ -s "$RUNNER_TEMP/native-cache/extracted/libmain.so" ]; then
+              cp "$RUNNER_TEMP/native-cache/extracted"/lib*.so "$ROTTR_NATIVE_BUILD/"
+              echo "hit=true" >> "$GITHUB_OUTPUT"
+              echo "Restored $library_count private arm64 libraries; PPC compilation will be skipped."
+              exit 0
+            fi
+            echo "Private native package exists but its fingerprint or library set does not match."
+          else
+            echo "No private native package exists yet; this run will perform the first full build."
+          fi
+          rm -f "$ROTTR_NATIVE_BUILD"/lib*.so
+          echo "hit=false" >> "$GITHUB_OUTPUT"
+
       - name: Build ReXGlue runtime and APK
+        if: steps.native-cache.outputs.hit != 'true'
         env:
           ROTTR_PROJECT: ${{ github.workspace }}/private-source/rottr-rex
           ROTTR_XEX: ${{ github.workspace }}/private-source/decrypted_default.xex
           ROTTR_NATIVE_BUILD: ${{ github.workspace }}/private-source/rottr-rex/out/build/android-arm64-ci
           JOBS: "2"
         run: bash android/setup-proot.sh
+
+      - name: Package APK from private prebuilt libraries
+        if: steps.native-cache.outputs.hit == 'true'
+        env:
+          ROTTR_NATIVE_BUILD: ${{ github.workspace }}/private-source/rottr-rex/out/build/android-arm64-ci
+        run: bash android/build-apk.sh
+
+      - name: Save private prebuilt Android PPC libraries
+        if: steps.native-cache.outputs.hit != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.ROTTR_PPC_TOKEN }}
+          ROTTR_NATIVE_BUILD: ${{ github.workspace }}/private-source/rottr-rex/out/build/android-arm64-ci
+        run: |
+          set -euo pipefail
+          tag=android-native-prebuilt-arm64-v1
+          asset=rottr-android-native-arm64.tar.gz
+          test -s "$ROTTR_NATIVE_BUILD/libmain.so"
+          count=$(find "$ROTTR_NATIVE_BUILD" -maxdepth 1 -type f -name 'lib*.so' | wc -l)
+          test "$count" -eq 19 || {
+            echo "::error::Expected 19 Android shared libraries, found $count"
+            exit 1
+          }
+          printf '%s\n' "${{ steps.native-cache.outputs.key }}" > "$ROTTR_NATIVE_BUILD/.rottr-native-cache-key"
+          tar -czf "$RUNNER_TEMP/$asset" -C "$ROTTR_NATIVE_BUILD" lib*.so .rottr-native-cache-key
+          if gh release view "$tag" --repo Rinto02/ROTTR-PPC >/dev/null 2>&1; then
+            gh release upload "$tag" "$RUNNER_TEMP/$asset" \
+              --repo Rinto02/ROTTR-PPC --clobber
+          else
+            gh release create "$tag" "$RUNNER_TEMP/$asset" \
+              --repo Rinto02/ROTTR-PPC --prerelease \
+              --title "Private Android arm64 native PPC build cache" \
+              --notes "Private arm64-v8a native libraries for ROTTR. The workflow validates source, SDK, NDK, compiler and build configuration fingerprints before reuse. This package contains generated game-derived binaries and must remain private."
+          fi
+          gh release view "$tag" --repo Rinto02/ROTTR-PPC
 
       - name: Verify APK contents and signature
         run: |
