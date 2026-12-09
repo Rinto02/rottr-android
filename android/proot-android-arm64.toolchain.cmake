@@ -24,7 +24,11 @@
 #     -DCMAKE_BUILD_TYPE=Release -DREXSDK_DIR=$HOME/rexglue-sdk
 #   cmake --build ~/rottr-rex/out/build/android-arm64 -j3
 
-set(NDK_ROOT "$ENV{HOME}/ndk/android-ndk-r29" CACHE PATH "unzipped NDK folder")
+if(DEFINED ENV{NDK_ROOT})
+  set(NDK_ROOT "$ENV{NDK_ROOT}" CACHE PATH "Android NDK root")
+else()
+  set(NDK_ROOT "$ENV{HOME}/ndk/android-ndk-r29" CACHE PATH "Android NDK root")
+endif()
 set(NDK_LLVM "${NDK_ROOT}/toolchains/llvm/prebuilt/linux-x86_64")
 
 # The NDK toolchain reads ANDROID_NDK / CMAKE_ANDROID_NDK; give it both.
