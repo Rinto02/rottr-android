@@ -444,10 +444,19 @@ public class RottrLauncher extends Activity {
             return;
         }
         String iso = prefs.getString("iso_path", "");
-        if (!iso.isEmpty() && !new File(iso).exists()) {
-            Toast.makeText(this, "ISO not found: " + iso, Toast.LENGTH_LONG).show();
+        if (!iso.isEmpty()) {
+            File image = new File(iso);
+            if (!image.isFile() || !image.canRead()) {
+                Toast.makeText(this, "ISO is missing or unreadable: " + iso,
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
         }
-        RottrConfig.write(this);
+        if (!RottrConfig.write(this)) {
+            Toast.makeText(this, "Could not write game configuration. Check app storage.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
         startActivity(new Intent(this, RottrActivity.class));
     }
 }
