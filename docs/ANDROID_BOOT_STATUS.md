@@ -33,10 +33,22 @@ Update this file every time a log changes the picture.
 | SDL window + Vulkan instance (VK_KHR_android_surface) | done (surface patch) |
 | Vulkan device Adreno 825, swapchain 2772x1280 | done (seen in log) |
 | Guest memory: reserve 4 GB address space | FIXED in main.cpp (calls `rex::memory::AndroidInitialize()` and `rex::platform::AndroidInitialize()`); verify in next log |
+| Guest fiber state race (Android backend) | FIXED in `patches/rexglue-sdk-android-fiber.patch`; verify in next log |
+| Private native cache hit (Milestone 1) | pending: a no-native-change run must restore 19 libraries and skip the native build |
 | Load XEX, mount ISO as `game:` | not reached yet |
 | Kernel/XAM imports, threads, first guest code | not reached yet |
 | First frame from the game | not reached yet |
 | Title update (TU3, default.xexp) | later (P1) |
+
+## Known source-level gaps (not yet seen in a device log)
+
+- The decrypted XEX resolves 2,045 imports across 19 libraries. ReXGlue v0.13.1 registers only
+  `xboxkrnl`, `xam` and `xbdm` as kernel modules. An import from any other library becomes a
+  `ModuleImport` and stops in `ResolveModuleImport` on its first call, naming the library and
+  ordinal. That is the next likely stop after the entry point.
+- The host renderer is Vulkan. `D3D9LTCG` is the guest-side API the Xbox 360 game calls; it is
+  not a host backend choice. A guest-side D3D9LTCG translation layer is still required before the
+  game's draw calls can reach `rexgpu`.
 
 ## Known facts from logs
 
