@@ -23,6 +23,10 @@ add_library(rottr_common OBJECT ${ROTTR_HOST_SOURCES})
 rexglue_setup_host_library(rottr_common)
 
 if (ANDROID)
+  # rottr_hooks.cpp uses SDL3 Vulkan surface APIs; link SDL3 here so its
+  # include directories and compile requirements are available to the object.
+  target_link_libraries(rottr_common PRIVATE SDL3::SDL3-shared)
+
   # SDLActivity.java loads libmain.so and calls its exported SDL_main().
   add_library(main SHARED src/main.cpp)
   rexglue_setup_target(main)
