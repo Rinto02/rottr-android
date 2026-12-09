@@ -101,7 +101,7 @@ diff --git a/src/ui/sdl3/sdl3_ui_driver.cpp b/src/ui/sdl3/sdl3_ui_driver.cpp
 index e4a73e8..e4a73e8 100644
 --- a/src/ui/sdl3/sdl3_ui_driver.cpp
 +++ b/src/ui/sdl3/sdl3_ui_driver.cpp
-@@ -727,6 +727,7 @@ Result<NativeWindow> SDL3UIDriver::GetNativeWindow() const {
+@@ -727,7 +727,9 @@ Result<NativeWindow> SDL3UIDriver::GetNativeWindow() const {
      result.type = NativeWindow::Type::kAndroid;
      result.window = anw;
 +    REXUI_INFO("SDL3 Android window exposes an ANativeWindow");
@@ -125,7 +125,7 @@ index 425e2c0..425e2c0 100644
      bool surface_unusable;
      paint_context_.swapchain = PaintContext::CreateSwapchainForVulkanSurface(
          vulkan_device_, settings_, paint_context_.vulkan_surface, new_surface_width,
-@@ -645,6 +648,10 @@ VkSwapchainKHR VulkanPresenter::PaintContext::CreateSwapchainForVulkanSurface(
+@@ -645,5 +648,10 @@ VkSwapchainKHR VulkanPresenter::PaintContext::CreateSwapchainForVulkanSurface(
      return VK_NULL_HANDLE;
    }
  
@@ -136,7 +136,7 @@ index 425e2c0..425e2c0 100644
 +
    if (!(surface_capabilities.supportedTransforms &
          (VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR | VK_SURFACE_TRANSFORM_INHERIT_BIT_KHR))) {
-@@ -1392,6 +1399,12 @@ VulkanPresenter::DriverPaintAndPresent(bool execute_ui_drawers) {
+@@ -1392,6 +1399,18 @@ VulkanPresenter::DriverPaintAndPresent(bool execute_ui_drawers) {
    switch (present_result) {
      case VK_SUCCESS:
 +#if REX_PLATFORM_ANDROID
@@ -155,7 +155,7 @@ index 425e2c0..425e2c0 100644
 +#endif
        return PaintResult::kPresentedSuboptimal;
      case VK_ERROR_DEVICE_LOST:
-@@ -1401,6 +1414,9 @@ VulkanPresenter::DriverPaintAndPresent(bool execute_ui_drawers) {
+@@ -1401,5 +1414,8 @@ VulkanPresenter::DriverPaintAndPresent(bool execute_ui_drawers) {
      case VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT:
        // Not an error, as this may occur normally while resizing on some platforms.
 +#if REX_PLATFORM_ANDROID
