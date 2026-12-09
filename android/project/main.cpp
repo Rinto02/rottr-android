@@ -13,6 +13,11 @@
 #include <string>
 #include <system_error>
 
+#if defined(__ANDROID__)
+#include <rex/memory/virtual_memory.h>
+#include <rex/platform/thread.h>
+#endif
+
 #include <rex/app/title_app.h>
 #include <rex/logging/log_category.h>
 #include <rex/logging/logger.h>
@@ -133,5 +138,21 @@ class RottrApp : public rex::app::TitleApp {
     return rex::Ok();
   }
 };
+
+#if defined(__ANDROID__)
+// The SDK never calls these itself on Android. Without the first one there is no
+// ASharedMemory_create, /dev/ashmem is blocked for apps, and reserving the 4 GB guest
+// address space fails ("Unable to reserve the 4gb guest address space"). Run them when
+// libmain.so loads, before SDL_main and before any guest memory is created.
+namespace {
+struct AndroidRuntimeInit {
+  AndroidRuntimeInit() {
+    rex::memory::AndroidInitialize();
+    rex::platform::AndroidInitialize();
+  }
+};
+const AndroidRuntimeInit g_android_runtime_init;
+}  // namespace
+#endif
 
 REX_TITLE_APP(RottrApp)

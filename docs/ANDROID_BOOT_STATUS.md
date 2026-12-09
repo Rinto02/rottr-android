@@ -1,0 +1,53 @@
+# Android boot status and next steps
+
+Single source of truth for getting the recompiled game to boot on the phone.
+Update this file every time a log changes the picture.
+
+## How the build works (do not change without reason)
+
+- GitHub Actions workflow `.github/workflows/rexglue-android.yml` builds in the container
+  `ghcr.io/rinto02/rottr-android-builder` (x86_64, NDK r29, clang-20, preloaded ReXGlue SDK v0.13.1).
+- `android/setup-proot.sh` does the native build. It applies `patches/rexglue-sdk-android.patch`
+  (already in the image) and then `patches/rexglue-sdk-android-surface.patch` (applied by the script).
+  New SDK fixes go in a NEW delta patch applied the same way, so the image never needs rebuilding.
+- ccache is saved to the Actions cache (even on failure), so only changed files recompile.
+  Prebuilt libraries are reused when the fingerprint matches (generated PPC tree, SDK, native build files).
+  App-only changes (Java, `android/src/main/res`, manifest) only repackage the APK.
+- Java/res changes: `android/src/main/java/com/rottr/android/*`, `android/src/main/res/*`, built by `android/build-apk.sh`.
+- Launcher options are written to `files/rottr.toml` (read by the SDK as `{app.root}/rottr.toml`).
+- Never commit game files (XEX, ISO, TU, keys), `*.so`, `*.apk`.
+
+## Log files on the phone
+
+- `/storage/emulated/0/ROTTR/rottr_log.txt` - SDK log (needs "All files access").
+- `/storage/emulated/0/Download/rottr_crash_log.txt` - previous exit reason, native crash text, app logcat, library load results.
+  Open the game twice after a crash; the second launch writes the first one's exit reason.
+
+## Boot progress (newest first)
+
+| Stage | Status |
+|---|---|
+| APK installs on HyperOS | done (CI-built APK) |
+| Launcher UI, icon, options | done |
+| SDK modules load (all 19 libs) | done |
+| SDL window + Vulkan instance (VK_KHR_android_surface) | done (surface patch) |
+| Vulkan device Adreno 825, swapchain 2772x1280 | done (seen in log) |
+| Guest memory: reserve 4 GB address space | FIXED in main.cpp (calls `rex::memory::AndroidInitialize()` and `rex::platform::AndroidInitialize()`); verify in next log |
+| Load XEX, mount ISO as `game:` | not reached yet |
+| Kernel/XAM imports, threads, first guest code | not reached yet |
+| First frame from the game | not reached yet |
+| Title update (TU3, default.xexp) | later (P1) |
+
+## Known facts from logs
+
+- GPU: Adreno 825, Vulkan 1.3.284, `dynamicRendering`, `nullDescriptor`, `customBorderColors` available.
+- Screen reports 2772x1280 landscape. The Xbox video mode comes from `ui.video_mode_width/height` (launcher option).
+- `gamecontrollerdb.txt` missing is only a warning.
+- The game image is `/storage/emulated/0/ROTTR/rottr.iso` (base game, title 53510823 media 0A657B25, unpatched).
+
+## Per-iteration procedure
+
+1. Read the newest `rottr_log.txt` and `rottr_crash_log.txt` (error lines are marked `E`; the last `E` line is the blocker).
+2. Find the cause in the SDK source (`/opt/rexglue-sdk` in the container; docs under `docs/site/pages`).
+3. Fix in this repo: project code (`android/project/main.cpp`, `src/rottr_hooks.cpp`), a new delta patch in `patches/`, or Java/res.
+4. Commit, push, wait for the workflow, install the APK, run, collect logs, update the table above.
