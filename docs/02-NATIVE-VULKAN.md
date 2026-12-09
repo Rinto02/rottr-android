@@ -8,6 +8,20 @@ The Android surface path belongs in the ReXGlue Vulkan presenter and SDL3 Androi
 
 Use ReXGlue's Vulkan instance, physical device, logical device, queue, surface, swapchain, and presenter. Do not create a second instance or pass handles between unrelated instances.
 
+## Current implementation state
+
+The pinned ReXGlue v0.13.1 source already owns Vulkan instance creation, advertised-extension enumeration, physical/logical device selection, queue selection, surface capabilities/formats/present modes, swapchain creation, acquire/submit/present, and swapchain retirement. The Android patch connects SDL3's `SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER` to that existing presenter using `VK_KHR_android_surface`. Do not duplicate any of these objects in the app.
+
+The Android patch adds low-volume log markers:
+- `SDL3 Android window exposes an ANativeWindow` (or the missing-property warning).
+- `Created Android VkSurfaceKHR from SDL ANativeWindow`.
+- `graphics queue family ... Android present queue family ...`.
+- `Created ... swapchain` (existing SDK log).
+- `Android frames successfully presented: 1`, then every 300 successful presents.
+- Warnings/info for suboptimal or out-of-date presentation.
+
+These markers prove only the corresponding operation occurred. A successful native build does not prove any of them occurred on a device.
+
 ## Ordered implementation
 
 1. Trace the exact ReXGlue Android initialization path in the pinned SDK source and local Android patches.
@@ -19,7 +33,7 @@ Use ReXGlue's Vulkan instance, physical device, logical device, queue, surface, 
 7. Query surface capabilities, formats, present modes, image counts, and usage flags. Select a supported combination.
 8. Create the logical device, swapchain, image views, synchronization objects, and presentation path through the SDK's existing ownership model.
 9. Handle `ANativeWindow` replacement, pause/resume, resize, rotation, out-of-date swapchains, and teardown without stale handles.
-10. Enable Vulkan validation and targeted logging in development builds. Fix the first validation or initialization error at its source.
+10. Enable Vulkan validation when the device exposes the validation layer. Capture the markers above and Vulkan validation output; fix the first validation or initialization error at its source.
 
 ## Prohibited shortcuts
 
@@ -27,6 +41,6 @@ No DXVK, Box64, Wine, Proton, D3D translation layer, or second renderer. No fake
 
 ## Acceptance evidence
 
-A device log must prove SDL3 Android window/native-window lifetime, required instance extensions, Android surface creation, selected device and present-capable queue, supported surface format and present mode, swapchain creation, repeated acquire/submit/present, and clean pause/resume/surface recreation.
+A device log must prove SDL3 Android window/native-window lifetime, `VK_KHR_surface` and `VK_KHR_android_surface` enabled on the one ReXGlue instance, Android surface creation, selected physical device and present-capable queue, supported surface format and present mode, swapchain creation, successful frame counters advancing beyond 1, and clean pause/resume/surface recreation. Capture logs before and after rotation and activity background/foreground transitions. Do not mark this guide complete from CI output alone.
 
 A successful APK build or Vulkan instance alone does not pass this guide.
