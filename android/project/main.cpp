@@ -47,6 +47,51 @@ std::filesystem::path FindGameImage() {
 }
 
 #if defined(__ANDROID__)
+// Proves which launcher options reached the SDK: prints the config file the launcher wrote
+// and, after startup, the effective value and layer of every setting the launcher sets.
+// Layer numbers are SettingLayer values; a higher number wins (file beats title).
+void LogLauncherConfigFile(const char* app_root) {
+  const std::filesystem::path file = std::filesystem::path(app_root) / "rottr.toml";
+  std::error_code ec;
+  if (!std::filesystem::exists(file, ec)) {
+    REXLOG_WARN("launcher config {} does not exist: launcher options are NOT applied", file.string());
+    return;
+  }
+  REXLOG_INFO("launcher config {} ({} bytes):", file.string(),
+              static_cast<unsigned long long>(std::filesystem::file_size(file, ec)));
+  std::ifstream in(file);
+  std::string line;
+  while (std::getline(in, line)) {
+    REXLOG_INFO("  rottr.toml| {}", line);
+  }
+}
+
+void LogEffectiveSettings() {
+  static const char* const kNames[] = {
+      "title.game_root",        "gpu.driver",
+      "gpu.vulkan.render_target_path",
+      "ui.video_mode_width",    "ui.video_mode_height",
+      "gpu.resolution_scale_x", "gpu.vsync",
+      "gpu.frame_limit",        "gpu.xenos.swap_post_effect",
+      "gpu.anisotropic_override",
+      "gpu.xenos.async_shader_compilation",
+      "gpu.xenos.occlusion_query_enable",
+      "gpu.xenos.readback_memexport",
+      "gpu.xenos.texture_cache_memory_limit_soft",
+      "gpu.xenos.texture_cache_memory_limit_hard",
+      "apu.mute",               "hid.mnk_mode",
+      "ui.fullscreen",          "log.level"};
+  for (const char* name : kNames) {
+    auto found = REX_SETTINGS().Find(name);
+    if (found && *found) {
+      REXLOG_INFO("effective setting {} = {} (layer {})", name, (*found)->GetText(),
+                  static_cast<int>((*found)->GetLayer()));
+    } else {
+      REXLOG_WARN("setting {} is not registered in this SDK build", name);
+    }
+  }
+}
+
 // Mirrors the ReXGlue log to logcat so `adb logcat -s rottr` shows startup.
 class LogcatSink final : public rex::log::ILogSink {
  public:
@@ -98,6 +143,7 @@ class RottrApp : public rex::app::TitleApp {
       if (auto set = settings.SetText(rex::SettingLayer::kTitle, "app.root", internal); !set) {
         return set;
       }
+      LogLauncherConfigFile(internal);
     }
     const std::filesystem::path image = FindGameImage();
     REXLOG_INFO("game image: {}", image.string());
@@ -134,6 +180,7 @@ class RottrApp : public rex::app::TitleApp {
     static LogcatSink logcat_sink;
     static auto logcat_guard = REX_LOGGER().AddSink(logcat_sink);
     (void)logcat_guard;
+    LogEffectiveSettings();
 #endif
     return rex::Ok();
   }

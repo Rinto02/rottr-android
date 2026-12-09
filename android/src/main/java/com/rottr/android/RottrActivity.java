@@ -155,6 +155,20 @@ public class RottrActivity extends SDLActivity {
             String[] files = new File(getApplicationInfo().nativeLibraryDir).list();
             add("libs: " + (files == null ? "none" : java.util.Arrays.toString(files)));
         } catch (Throwable ignored) {}
+        try {
+            File toml = new File(getFilesDir(), "rottr.toml");
+            if (toml.exists()) {
+                add("== files/rottr.toml (" + toml.length() + " bytes) ==");
+                try (BufferedReader r = new BufferedReader(new java.io.FileReader(toml))) {
+                    String l;
+                    while ((l = r.readLine()) != null) add(l);
+                }
+            } else {
+                add("files/rottr.toml does NOT exist: START did not write the launcher options");
+            }
+        } catch (Throwable t) {
+            add("toml dump failed: " + t);
+        }
         previousExit();
         logcat();
         flush();
