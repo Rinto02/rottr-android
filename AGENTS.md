@@ -65,3 +65,13 @@ Always use **ROTTR Recompiled** as the project name in code comments, documentat
   `python3 tools/arm64_unicorn_check.py ~/build-host/rottr_emit_vectors 5000`.
   Any change to `arm64_emit.cpp` must keep that at 0 differences.
 - There is no VMX128 decoder yet (an empty placeholder was removed); see TODO B3.
+
+## Build rules (mandatory for every agent)
+
+- NEVER build the app or any native code in Termux, proot or on the phone. Do not run `android/setup-proot.sh`,
+  cmake, ninja or `android/build-apk.sh` locally, and do not suggest it to the user. The only place the app is built
+  is the GitHub Actions workflow "ReXGlue Android APK". A change is built and ready only when that run finishes green
+  and the APK is published.
+- Local work is limited to reading logs, editing files, small syntax checks (`bash -n`, YAML parse) and git commit/push.
+- Batch related fixes into one push so each Actions run tests as much as possible; do not push after every small edit.
+- After a push, wait for the run, report its result and the APK release name, then wait for the user's next logs.

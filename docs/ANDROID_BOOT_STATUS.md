@@ -51,3 +51,13 @@ Update this file every time a log changes the picture.
 2. Find the cause in the SDK source (`/opt/rexglue-sdk` in the container; docs under `docs/site/pages`).
 3. Fix in this repo: project code (`android/project/main.cpp`, `src/rottr_hooks.cpp`), a new delta patch in `patches/`, or Java/res.
 4. Commit, push, wait for the workflow, install the APK, run, collect logs, update the table above.
+
+## Build rules (mandatory for every agent)
+
+- NEVER build the app or any native code in Termux, proot or on the phone. Do not run `android/setup-proot.sh`,
+  cmake, ninja or `android/build-apk.sh` locally, and do not suggest it to the user. The only place the app is built
+  is the GitHub Actions workflow "ReXGlue Android APK". A change is built and ready only when that run finishes green
+  and the APK is published.
+- Local work is limited to reading logs, editing files, small syntax checks (`bash -n`, YAML parse) and git commit/push.
+- Batch related fixes into one push so each Actions run tests as much as possible; do not push after every small edit.
+- After a push, wait for the run, report its result and the APK release name, then wait for the user's next logs.
