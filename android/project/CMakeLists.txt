@@ -31,7 +31,8 @@ if (ANDROID)
   add_library(main SHARED src/main.cpp)
   rexglue_setup_target(main)
   # log: __android_log_print for the logcat mirror in src/main.cpp.
-  target_link_libraries(main PRIVATE rottr_common SDL3::SDL3-shared log)
+  # Vulkan entry points used by ReXGlue are provided by the Android Vulkan loader.
+  target_link_libraries(main PRIVATE rottr_common SDL3::SDL3-shared vulkan log)
 else ()
   if (WIN32)
     add_executable(rottr WIN32 src/main.cpp)
