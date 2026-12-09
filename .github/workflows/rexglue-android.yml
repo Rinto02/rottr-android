@@ -154,7 +154,7 @@ jobs:
             library_count=$(find "$RUNNER_TEMP/native-cache/extracted" -maxdepth 1 \
               -type f -name 'lib*.so' | wc -l)
             if [ "$cached_key" = "$native_key" ] && \
-               [ "$library_count" -eq 19 ] && \
+               [ "$library_count" -eq 23 ] && \
                [ -s "$RUNNER_TEMP/native-cache/extracted/libmain.so" ]; then
               cp "$RUNNER_TEMP/native-cache/extracted"/lib*.so "$ROTTR_NATIVE_BUILD/"
               echo "hit=true" >> "$GITHUB_OUTPUT"
@@ -210,8 +210,8 @@ jobs:
           asset=rottr-android-native-arm64.tar.gz
           test -s "$ROTTR_NATIVE_BUILD/libmain.so"
           count=$(find "$ROTTR_NATIVE_BUILD" -maxdepth 1 -type f -name 'lib*.so' | wc -l)
-          test "$count" -eq 19 || {
-            echo "::error::Expected 19 Android shared libraries, found $count"
+          test "$count" -eq 23 || {
+            echo "::error::Expected 23 Android shared libraries, found $count"
             exit 1
           }
           printf '%s\n' "${{ steps.native-cache.outputs.key }}" > "$ROTTR_NATIVE_BUILD/.rottr-native-cache-key"
