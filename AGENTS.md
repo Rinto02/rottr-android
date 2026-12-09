@@ -38,8 +38,9 @@ Always use **ROTTR Recompiled** as the project name in code comments, documentat
   `~/rexglue-sdk/out/android-arm64`. R5b is done (build side): every module,
   `libmain.so` (exported `SDL_main`) and the debug APK build for arm64. Still
   open: install and the first device run.
-- Graphics backend: game D3D9 (`D3D9LTCG`) -> DXVK d3d9 -> Vulkan. Only the
-  dispatch skeleton exists (`runtime/src/graphics/d3d9_dispatch.cpp`).
+- Graphics backend: the recompiled guest emits a Xenos GPU command stream;
+  ReXGlue's `rexgpu` command processor presents it through Vulkan. Do not add a
+  host graphics-API translation layer; the runtime is not an emulator.
 - Test / run steps: 13 ctest binaries; `XEX=/abs/decrypted_default.xex ctest
   --test-dir ~/build-host` also runs the real-image checks. Decode audit:
   `python3 tools/decode_audit.py <decrypted> --dump ~/build-host/rottr_decode_dump`.

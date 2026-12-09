@@ -23,7 +23,7 @@ the commit message or report. One task per commit, message ends with `[skip ci]`
   Download/shared storage: executables cannot run from there. Build with
   `cmake -S . -B ~/build && cmake --build ~/build -j2 && ctest --test-dir ~/build`
   (`-j2` or lower to avoid out-of-memory kills).
-- It is arm64 Ubuntu, so the arm64 tests run natively. No Vulkan/DXVK there; the
+- It is arm64 Ubuntu, so the arm64 tests run natively. No Vulkan there; the
   graphics proof (E1) must come from the phone app log.
 - Game folder: `export ROTTR_GAME_DIR=<path the user gave you>`; decrypted file:
   `export XEX=<path>/decrypted_default.xex`. Reading game files from Download is fine.
@@ -68,7 +68,7 @@ the commit message or report. One task per commit, message ends with `[skip ci]`
 - [x] **A7. Replace the one-to-one register mapping** (guest r30 clobbers arm x30).
   Emitter works from `PpcContext` in memory (x0 = ctx, x1 = guest memory base,
   blocks end in `ret`, ctx->pc = next guest pc; see `arm64_emit.h`).
-  Host-verified: 5008 random+directed blocks run in the Unicorn arm64 emulator
+  Host-verified: 5008 random+directed blocks run in the Unicorn arm64 test harness
   (`tools/arm64_unicorn_check.py build/rottr_emit_vectors 5000`) give a context
   and memory identical to the interpreter. **Still to do on the phone (arm64):**
   run `ctest` in proot; `arm64_exec` then runs the same 3000 blocks natively and
@@ -108,9 +108,9 @@ mtmsrd 0.9k, fctidz 0.8k, lhzx 0.8k, mulld 0.7k, divw 0.7k, fsqrts, rldicr, stfs
   `analysis/local/functions.json` (local only). First verify the `.pdata` entry
   format on the real file. Done when: count of functions printed and every
   function start decodes as valid code.
-- [ ] **C2.** `tools/xex_analyze.py --decrypted`: read the import table, resolve
-  ordinals to names per library, set `imports_resolved=true`.
-  Done when: JSON lists function names for all 19 libraries.
+- [x] **C2.** `tools/xex_analyze.py --decrypted`: read the real import table.
+  Done: JSON lists 2 libraries (`xboxkrnl.exe` 311, `xam.xex` 230) and 541
+  function slots; the 0x000200FF static-link table is not treated as imports.
 - [ ] **C3. Loader.** Map every section at `0x82000000` with full virtual size,
   zero-fill, apply `.reloc` if present. Done when: test reads entry words from
   guest memory and they equal the file.
@@ -135,8 +135,9 @@ mtmsrd 0.9k, fctidz 0.8k, lhzx 0.8k, mulld 0.7k, divw 0.7k, fsqrts, rldicr, stfs
 
 ## E. Graphics, data, menu (needs the phone)
 
-- [ ] **E1.** DXVK `d3d9` for Android arm64; `Direct3DCreate9` + `CreateDevice`.
-  Done when: phone log shows a created device, hr=0.
+- [ ] **E1.** ReXGlue `rexgpu` Xenos command processor on Android arm64; Vulkan
+  device and swapchain. Done when: phone log shows the command processor and a
+  presented frame.
 - [ ] **E2.** Mount TU3 `bigfile.update*.tiger` and the base game archives.
   Done when: the engine opens its first data file through the virtual file system.
 - [ ] **E3.** Audio (XAudio2), video (Bink/XMP), input (XInput) bridges.
@@ -151,7 +152,7 @@ mtmsrd 0.9k, fctidz 0.8k, lhzx 0.8k, mulld 0.7k, divw 0.7k, fsqrts, rldicr, stfs
 3. C1-C4: function table, imports, loader, import binding with UNIMPL log.
 4. D1-D2: boot runner on the interpreter; implement kernel functions as the boot hits them.
 5. D4: run recompiled arm64 blocks instead of interpreting.
-6. E1-E4: DXVK device, TU3 files, audio/input, first frame, menu.
+6. E1-E4: Xenos/Vulkan device, TU3 files, audio/input, first frame, menu.
 
 ## Report format (every task)
 

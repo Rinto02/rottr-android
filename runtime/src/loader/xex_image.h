@@ -2,7 +2,7 @@
 //
 // The Xbox 360 is a big-endian PowerPC64 console. Guest pointers are 64-bit
 // addresses in the 0x8000'0000 range. This module is pure and host-testable:
-// it does not know about Android, DXVK, or the recompiler.
+// it does not know about Android, Vulkan, or the recompiler.
 #pragma once
 
 #include <cstdint>

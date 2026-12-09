@@ -10,7 +10,7 @@
 
 The project name is **ROTTR Recompiled**. All future code contributions, documentation, app-facing labels, logs, workflow descriptions, and release notes must use this exact project name. Do not call the project “Rise Recompiled”. The original title *Rise of the Tomb Raider* may be used only to identify the game itself. Keep technical identifiers such as package names and library names unchanged unless explicitly requested.
 
-This roadmap follows the current ReXGlue implementation documented in [REXGLUE_PLAN.md](REXGLUE_PLAN.md), [REX_LOG.md](REX_LOG.md), and [AGENT_GUIDE.md](AGENT_GUIDE.md). It supersedes obsolete DXVK/D3D9 and hand-written PPC-emitter tasks where they conflict with the active ReXGlue path.
+This roadmap follows the current ReXGlue implementation documented in [REXGLUE_PLAN.md](REXGLUE_PLAN.md), [REX_LOG.md](REX_LOG.md), and [AGENT_GUIDE.md](AGENT_GUIDE.md). It contains no host graphics-API translation layer and no emulator: the recompiled guest emits a Xenos command stream, and `rexgpu` presents it through Vulkan.
 
 ## Verified starting point
 

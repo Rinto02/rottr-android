@@ -3,10 +3,12 @@
 namespace rottr {
 
 const std::vector<std::string> &xbox_known_modules() {
+    // The XEX import table has exactly these two system modules. xbdm is the
+    // debug monitor and is provided for completeness; it is not imported by
+    // this title. Everything else in the static-library list is linked into
+    // the guest image, not imported at runtime.
     static const std::vector<std::string> kMods = {
-        "XBOXKRNL", "xam.xex", "D3D9LTCG", "XAPILIB", "XNET", "XONLINE",
-        "XAUTH", "XSOCPST", "XPARTY", "XGRAPHC", "XAUDIO2", "XAPO",
-        "XMCORE", "XMP", "XMIC", "XHV2", "LIBCPMT", "DXHTTP", "LINK",
+        "xboxkrnl.exe", "xam.xex", "xbdm.xex",
     };
     return kMods;
 }

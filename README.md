@@ -7,8 +7,9 @@ The project name and Android app display name are **ROTTR Recompiled**. Use this
 This is **not** an emulator and **not** a dynamic binary translator. The goal
 is to *statically recompile* the PowerPC64 (big-endian) Xbox 360 executable
 into arm64 machine code ahead of time, link it against a from-scratch Xbox 360
-OS compatibility layer, and render the game's **DirectX 9 (`D3D9LTCG`)** output
-through **DXVK → Vulkan** on the phone.
+OS compatibility layer, and present the game's **Xenos GPU command stream**
+through **ReXGlue's command processor → Vulkan** on the phone. There is no
+host graphics-API translation layer and no CPU/GPU emulator in the runtime.
 
 See [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md) for the full plan and
 [analysis/default.report.json](analysis/default.report.json) for the facts
@@ -22,9 +23,10 @@ extracted from the bundled `default.xex`.
 | Image base | `0x82000000` |
 | Entry point RVA | `0x82b00790` |
 | Original PE | `IntermediateTR2.exe` |
-| Graphics API | `D3D9LTCG` (DirectX 9) |
+| Graphics | guest Xenos command stream; host **Vulkan** |
 | Body | **AES-encrypted** (retail XEX, entropy 7.997) |
-| Imported 360 libs | XBOXKRNL, xam.xex, D3D9LTCG, XAPILIB, XNET, XONLINE, XAUTH, XSOCPST, XPARTY, XGRAPHC, XAUDIO2, XAPO, XMCORE, XMP, XMIC, XHV2, LIBCPMT, DXHTTP, LINK |
+| Imports | `xboxkrnl.exe` (311), `xam.xex` (230): 541 function slots |
+| Game libraries | linked into the guest image, not imported at runtime |
 
 ## Pipeline
 
@@ -33,18 +35,19 @@ default.xex (retail, encrypted)
    |  tools/xex_decrypt.py   (needs the title's RC4 key - see docs/MASTER_PLAN.md section 2)
    v
 decrypted.xex
-   |  tools/xex_analyze.py --decrypted   (resolve per-function imports)
+   |  rexglue codegen (207 generated C++ translation units)
    v
-analysis/*.json  -->  PPC64 static recompiler (runtime/src/cpu_ppc64)
-   |                        |
-   |                        v
-   |                 arm64 code  -->  librottr.so
-   v                                     |
-Xbox 360 OS layer (runtime/src/xbox)     |
-   XBOXKRNL / XAM / XAudio2 / XInput ...  |
-   D3D9 -> DXVK -> Vulkan (runtime/src/graphics)
-   Android JNI + WSI (runtime/src/android)
+generated C++  --NDK arm64-->  libmain.so (exports SDL_main)
+                                   |
+                     ReXGlue runtime: xboxkrnl / xam / xbdm
+                        Xenos command processor -> Vulkan
+                        SDL3 Android window + audio + input
+                                   |
+                              ROTTR Recompiled APK
 ```
+
+The legacy host recompiler under `runtime/src/cpu_ppc64` is kept for tests and
+tools; it is not the Android runtime.
 
 ## Build (host analysis)
 

@@ -15,9 +15,12 @@ the original game. Do not use “Rise Recompiled” as a project name.
 ## 1. Goal
 
 Recompile `default.xex` (PowerPC64 big-endian) into arm64 ahead of time and run
-it natively on an Android phone, with graphics through DXVK. "Boots" means:
-reaches the original entry point, then the engine/menu, then gameplay. Each
-boot attempt reveals the next real blocker.
+it natively on an Android phone, with graphics through ReXGlue's Xenos command
+processor and Vulkan. "Boots" means: reaches the original entry point, then the
+engine/menu, then gameplay. Each boot attempt reveals the next real blocker.
+
+The old host graphics-translation plan is removed. This is a static
+Android-native port, not an emulator and not a host API shim.
 
 ### Current status (2026-12-07)
 
@@ -25,7 +28,7 @@ boot attempt reveals the next real blocker.
 CPU spine: decoder (audited against `llvm-mc` over the whole real `.text`: 0
 misdecoded), lifter, reference interpreter, and an arm64 emitter that keeps all
 guest state in `PpcContext` memory (A7). The emitter matches the interpreter on
-5008 blocks in the Unicorn arm64 emulator (`tools/arm64_unicorn_check.py`).
+5008 blocks in the Unicorn arm64 test harness (`tools/arm64_unicorn_check.py`).
 
 ```
 PPC64 words -> ppc64_decode -> ppc64_lift (IR) -> arm64_emit -> AArch64
@@ -42,9 +45,9 @@ Emitted block ABI: `void block(PpcContext *x0, uint8_t *membase x1)`, ends in
   fmadds frsp fcfid fsel lfsx stfsx fctiwz`, `clrldi dcbt andc mtmsrd mulld divw`...).
 - No function discovery (`.pdata`), no boot runner, no run of real game code.
 - Xbox OS layer: import binding only; kernel functions are not implemented.
-- Graphics (DXVK d3d9), file system/TU3 mount, audio, input: skeletons only.
+- Graphics (Xenos command stream → Vulkan), file system/TU3 mount, audio, input: skeletons only.
 - There is no VMX128 decoder (an earlier placeholder matched no real word; removed).
-- arm64 execution of the emitter has been verified in an emulator, not yet on the phone.
+- arm64 execution of the emitter has been verified in a test harness, not yet on the phone.
 
 See [TODO.md](TODO.md) for the ordered list.
 
@@ -55,7 +58,7 @@ Milestones (proof required):
 | M0 Decrypt | a decrypted XEX whose body entropy < 7.5 and whose imports resolve |
 | M1 Load | PPC64 loader maps the image at 0x82000000, imports bound |
 | M2 Entry | recompiled entry point `0x82b00790` executes on arm64 |
-| M3 Device | D3D9 device creation succeeds through DXVK |
+| M3 Device | the Xenos command processor initializes and Vulkan presents |
 | M4 Frame | the game presents its own frame (not a diagnostic clear) |
 | M5 Menu | the main menu is visible and responds to input |
 
@@ -96,15 +99,18 @@ Reuse from successful projects rather than writing everything from scratch:
 - **recomp-kit** style static x86 lifting is *not* the target here (that path is
   x86); we keep its *Windows-compat* layering idea but implement the **Xbox 360**
   kernel surface instead.
-- **DXVK** for D3D9 → Vulkan (the game is `D3D9LTCG`, so DXVK's d3d9 is used,
-  not d3d11).
+- **ReXGlue `rexgpu`** for the Xenos command stream → Vulkan. The game's linked
+  graphics runtime is part of the recompiled guest, so there is no host
+  graphics-API shim to write or maintain.
 - The proven **Android JNI + WSI + boot-report** scaffold and CI from the prior
   `ROTTR` project.
 
 ## 4. Graphics backend choice
 
-The game imports `D3D9LTCG` → **DirectX 9**. Backend: **DXVK `d3d9`** →
-Vulkan. (LTCG shaders are still DXBC; DXVK handles them. No D3D11 path.)
+The recompiled guest code writes a **Xenos GPU command stream**. Backend:
+**ReXGlue `rexgpu`** → Vulkan. There is no host D3D shim, no DXBC translator,
+and no emulator; shaders are translated from the Xenos microcode by ReXGlue's
+GPU backend.
 
 ## 5. CI (GitHub Actions)
 

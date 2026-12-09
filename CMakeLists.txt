@@ -108,9 +108,8 @@ endif()
 # ---- Android arm64 runtime (built by CI / NDK toolchain) -------------------
 # librottr_android.so is the recompiler front-end (XEX loader, guest CPU model,
 # PPC64 decoder/lifter/interpreter, arm64 emitter) behind the JNI bridge the APK
-# calls. DXVK d3d9 and the window system layer get added here as those sources
-# land. Only built when android/build.gradle asks for it with
-# -DROTTR_BUILD_ANDROID=ON.
+# calls. The Android Vulkan/window layer is provided by ReXGlue; only built
+# when android/build.gradle asks for it with -DROTTR_BUILD_ANDROID=ON.
 if(ROTTR_BUILD_ANDROID)
   # rottr_core is a static library, so it must be position-independent before
   # it can be linked into the shared object.

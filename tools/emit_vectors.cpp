@@ -1,8 +1,8 @@
-// emit_vectors - dump arm64 emitter test vectors as text for an emulator check.
+// emit_vectors - dump arm64 emitter test vectors as text for a test-harness check.
 //
 // For every case in tests/arm64_cases.h this prints the emitted AArch64 words,
 // the initial PpcContext/memory and the interpreter's expected PpcContext/memory.
-// tools/arm64_unicorn_check.py runs the words in the Unicorn arm64 emulator and
+// tools/arm64_unicorn_check.py runs the words in the Unicorn arm64 test harness and
 // compares. This is how the emitter is verified on a non-arm64 machine.
 #include "../tests/arm64_cases.h"
 

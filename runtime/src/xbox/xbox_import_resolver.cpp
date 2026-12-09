@@ -40,7 +40,7 @@ uint64_t allocate_handler_va() {
 uint64_t xbox_import_resolver(const std::string &module, int ordinal, void *ctx) {
     (void)ctx;
     
-    if (module == "XBOXKRNL") {
+    if (module == "xboxkrnl.exe" || module == "XBOXKRNL") {
         // Common kernel imports by ordinal (these are the actual ordinals from the XEX)
         // The ordinals are the index in the import table for that module.
         switch (ordinal) {
@@ -79,12 +79,6 @@ uint64_t xbox_import_resolver(const std::string &module, int ordinal, void *ctx)
             case 20: return allocate_handler_va(); // XInputGetState
             case 21: return allocate_handler_va(); // XInputSetState
         }
-    } else if (module == "D3D9LTCG") {
-        // D3D9 imports - handled by the graphics dispatch layer
-        return allocate_handler_va();
-    } else if (module == "XAPILIB") {
-        // Xbox API library
-        return allocate_handler_va();
     }
     
     // Unimplemented import

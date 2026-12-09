@@ -4,13 +4,13 @@
 using namespace rottr;
 
 static void run() {
-    CHECK(xbox_known_modules().size() == 19);
+    CHECK(xbox_known_modules().size() == 3);
 
     XboxModuleRegistry reg;
     reg.register_known(0x80000000u);
-    CHECK(reg.modules().size() == 19);
-    CHECK(reg.find("XBOXKRNL") == 0x80000000u);
-    CHECK(reg.find("D3D9LTCG") != 0);
+    CHECK(reg.modules().size() == 3);
+    CHECK(reg.find("xboxkrnl.exe") == 0x80000000u);
+    CHECK(reg.find("xam.xex") != 0);
     CHECK(reg.find("NOPE") == 0);
 
     reg.log_unimpl("XAM", "XamCreateEnumerationHandle");

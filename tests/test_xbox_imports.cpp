@@ -7,7 +7,7 @@
 using namespace rottr;
 
 // Build a synthetic *decrypted* XEX2 with an import table obfuscated with the
-// fixed import key (0x1844). One library "XBOXKRNL" with 3 function thunks.
+// fixed import key (0x1844). One library "xboxkrnl.exe" with 3 function thunks.
 static std::vector<uint8_t> make_xex_with_imports() {
     const uint32_t imp_off = 0x200;
     std::vector<uint8_t> b(0x400, 0);
@@ -38,8 +38,9 @@ static std::vector<uint8_t> make_xex_with_imports() {
     put32blk(28, 0x100); put32blk(32, 0x82000104u);
     put32blk(36, 0x100); put32blk(40, 0x82000108u);
     // module name "XBOXKRNL\0" at name_rva 0x40.
-    const char *nm = "XBOXKRNL";
-    for (int i = 0; i < 9; ++i) blk[0x40 + i] = uint8_t(nm[i]);
+    const char *nm = "xboxkrnl.exe";
+    for (size_t i = 0; i <= std::strlen(nm); ++i)
+        blk[0x40 + i] = uint8_t(nm[i]);
 
     static const uint8_t kb[4] = {0x18, 0x44, 0x00, 0x00};
     for (size_t i = 0; i < blk.size(); ++i) b[imp_off + i] = blk[i] ^ kb[i & 3];
@@ -48,7 +49,7 @@ static std::vector<uint8_t> make_xex_with_imports() {
 
 // Resolver: bind ordinal 0 and 2, leave 1 unresolved (UNIMPL).
 static uint64_t resolver(const std::string &module, int ordinal, void *) {
-    if (module != "XBOXKRNL") return 0;
+    if (module != "xboxkrnl.exe") return 0;
     if (ordinal == 0) return 0x90000000ull;
     if (ordinal == 2) return 0x90000002ull;
     return 0;
@@ -61,13 +62,13 @@ static void run() {
     CHECK(ib.resolved == 2);
     CHECK(ib.bound.size() == 3);
     CHECK(ib.unimpl.size() == 1);
-    CHECK(ib.unimpl[0] == "UNIMPL XBOXKRNL!1");
+    CHECK(ib.unimpl[0] == "UNIMPL xboxkrnl.exe!1");
 
     // Thunk 0 bound to the resolver's handler; thunk 1 is the failure stub.
     CHECK(ib.bound[0].handler_va == 0x90000000ull);
     CHECK(ib.bound[1].handler_va == 0);
     CHECK(ib.bound[2].handler_va == 0x90000002ull);
-    CHECK(ib.bound[0].module == "XBOXKRNL");
+    CHECK(ib.bound[0].module == "xboxkrnl.exe");
 
     // A null resolver leaves everything unresolved.
     ImportBinding none = bind_imports(buf, 0x82000000u, nullptr, nullptr);

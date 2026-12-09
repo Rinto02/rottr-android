@@ -19,7 +19,7 @@ namespace rottr {
 struct BoundImport {
     uint32_t thunk_rva = 0;   // guest RVA of the import thunk slot
     uint64_t handler_va = 0;  // guest VA to branch to (0 = failure stub)
-    std::string module;       // owning library, e.g. "XBOXKRNL"
+    std::string module;       // owning library, e.g. "xboxkrnl.exe"
     int ordinal = -1;         // index within the module, or -1
 };
 

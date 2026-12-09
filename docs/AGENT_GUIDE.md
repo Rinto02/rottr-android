@@ -117,8 +117,9 @@ real-binary check. One blocker per commit, `[skip ci]`.
    kernel functions in the order the boot calls them. Unimplemented functions log
    `UNIMPL module!function` and return a documented failure.
 7. **Run the entry point** and fix each stop until it reaches the engine.
-8. **Graphics** (`d3d9` via DXVK), then data (TU3 archives), audio/video, input,
-   menu. See `docs/CHECKLIST.md` for the proof each milestone needs.
+8. **Graphics** (ReXGlue Xenos command processor → Vulkan), then data (TU3
+   archives), audio/video, input, menu. See `docs/CHECKLIST.md` for the proof
+   each milestone needs.
 
 ## 6. Runtime patches (to reach boot sooner, honestly)
 

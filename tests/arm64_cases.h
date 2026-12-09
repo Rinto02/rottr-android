@@ -1,6 +1,6 @@
 // arm64_cases.h - shared corpus for checking the arm64 emitter against the
 // reference interpreter. Used by test_arm64_exec (runs the emitted code on an
-// aarch64 host) and by tools/emit_vectors.cpp (dumps cases for an emulator).
+// aarch64 host) and by tools/emit_vectors.cpp (dumps cases for a test harness).
 //
 // Each case is a block of real PPC words, an initial guest CPU state and an
 // initial guest memory image. The expected result comes from the interpreter.

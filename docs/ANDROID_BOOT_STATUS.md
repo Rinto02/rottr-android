@@ -34,21 +34,23 @@ Update this file every time a log changes the picture.
 | Vulkan device Adreno 825, swapchain 2772x1280 | done (seen in log) |
 | Guest memory: reserve 4 GB address space | FIXED in main.cpp (calls `rex::memory::AndroidInitialize()` and `rex::platform::AndroidInitialize()`); verify in next log |
 | Guest fiber state race (Android backend) | FIXED in `patches/rexglue-sdk-android-fiber.patch`; verify in next log |
-| Private native cache hit (Milestone 1) | pending: a no-native-change run must restore 19 libraries and skip the native build |
+| Private native cache hit (Milestone 1) | pending: a no-native-change run must restore all 19 Android `.so` libraries and skip the native build |
 | Load XEX, mount ISO as `game:` | not reached yet |
 | Kernel/XAM imports, threads, first guest code | not reached yet |
 | First frame from the game | not reached yet |
 | Title update (TU3, default.xexp) | later (P1) |
 
-## Known source-level gaps (not yet seen in a device log)
+## Known source-level facts (not yet seen in a device log)
 
-- The decrypted XEX resolves 2,045 imports across 19 libraries. ReXGlue v0.13.1 registers only
-  `xboxkrnl`, `xam` and `xbdm` as kernel modules. An import from any other library becomes a
-  `ModuleImport` and stops in `ResolveModuleImport` on its first call, naming the library and
-  ordinal. That is the next likely stop after the entry point.
-- The host renderer is Vulkan. `D3D9LTCG` is the guest-side API the Xbox 360 game calls; it is
-  not a host backend choice. A guest-side D3D9LTCG translation layer is still required before the
-  game's draw calls can reach `rexgpu`.
+- The XEX import table has exactly two libraries: `xboxkrnl.exe` (311 function slots) and
+  `xam.xex` (230). ReXGlue v0.13.1 provides both, plus `xbdm`; there are no unknown import
+  libraries to stub.
+- The other library names sometimes seen in the header (XAPILIB, XNET, XONLINE, ...) are
+  **static-link metadata**, not imports. Their code is linked into the guest image and is already
+  part of the recompiled program.
+- Graphics is the Xenos command stream: the recompiled guest emits it, ReXGlue's `rexgpu`
+  command processor consumes it, and Vulkan presents it on the Android surface. There is no host
+  graphics-API translation layer.
 
 ## Known facts from logs
 

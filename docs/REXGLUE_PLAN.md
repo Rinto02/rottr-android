@@ -9,10 +9,10 @@ Facts checked in the ReXGlue SDK docs/source (`rexglue/rexglue-sdk`, 2026-12-05)
   `.pdata`, VMX128 via simde, jump tables as `switch`).
 - Its CI builds Linux **arm64**, so the codegen tool should build in the proot
   Ubuntu. Docs say Clang 18+ (20 recommended), CMake 3.25+, Ninja.
-- Its runtime is a desktop one: HLE kernel/XAM, **Xenos GPU emulation** (PM4
-  command stream -> Vulkan or D3D12), SDL3 audio, GTK/SDL window. **No Android
-  support exists.** Our DXVK/D3D9 plan does not apply: ReXGlue translates the
-  Xenos command stream, not D3D9 calls.
+- Its runtime is a desktop one: HLE kernel/XAM, the **Xenos GPU command
+  processor** (PM4 command stream -> Vulkan or D3D12), SDL3 audio, GTK/SDL
+  window. **No Android support exists.** ReXGlue consumes the Xenos command
+  stream directly; there is no host graphics-API translation layer.
 - The SDK is early development; its API may change.
 
 What we still have to do ourselves (the real size of the job):
@@ -75,7 +75,7 @@ Task for the agent (iterate on the toolchain; the user cannot debug cmake):
    (proot's own libc++ headers use another `__config_site`/namespace) and make sure
    the Android builtins/unwind/atomic libs are found (see the current file).
 4. Fallback if 1-3 fail: `apt install qemu-user-static binfmt-support` and use the
-   NDK's own x86 clang under emulation (slow).
+   NDK's own x86 clang under qemu-user (slow).
 
 Done when (paste the output):
 - the SDL3 summary of the configure says `Platform: Android` and lists no Wayland/X11/pipewire;

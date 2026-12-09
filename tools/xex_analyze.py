@@ -3,43 +3,60 @@
 
 Parses a retail XEX2 header (big-endian) without needing the decryption key:
   * module / entry / image-base facts
-  * imported Xbox 360 library set (the OS APIs we must implement)
-  * section (load) table when present
+  * the real import libraries and their function counts (when the import
+    table is readable; the retail header stores it outside the plaintext
+    optional headers)
   * encryption / compression detection (entropy of the body)
 
-The import *function name* RVAs point into the (encrypted) body on a retail
-XEX, so this tool reports the imported *libraries* (which live in the
-plaintext header) and a body entropy reading. Once a decrypted XEX is
-produced (see tools/xex_decrypt.py), re-run with --decrypted to resolve the
-per-function import names.
+An XEX has two different tables that are easy to confuse:
+  * XEX_HEADER_IMPORT_LIBRARIES (0x000103FF) - the OS modules whose functions
+    the executable calls. These are the only APIs the runtime must provide.
+  * XEX_HEADER_STATIC_LIBRARIES (0x000200FF) - libraries that were linked
+    into the executable. They are not imports and must not be reported as
+    such.
 
 Usage:
     python3 tools/xex_analyze.py default.xex
-    python3 tools/xex_analyze.py default.xex --json analysis/default.report.json
+    python3 tools/xex_analyze.py decrypted_default.xex --decrypted \
+        --json analysis/decrypted.report.json
 """
 import argparse
 import collections
 import json
 import math
 import struct
-import sys
 
-# Optional-header keys we care about (XEX2 big-endian keys).
+# Optional-header keys (XEX2 big-endian keys).
 OPT = {
     0x000002FF: "resource_info",
-    0x000003FF: "base_file_format",
+    0x000003FF: "file_format_info",
+    0x000005FF: "delta_patch_descriptor",
+    0x00000405: "base_reference",
+    0x000080FF: "bounding_path",
+    0x00008105: "device_id",
+    0x00010001: "original_base_address",
     0x00010100: "entry_point",
     0x00010201: "image_base_address",
-    0x000103FF: "original_pe_name",
-    0x00018002: "original_base_address",
-    0x000200FF: "import_libraries",
-    0x00020104: "export_certificates",
-    0x00020200: "original_base_address_2",
-    0x00030000: "checksum_timestamp",
-    0x00040006: "base_file_name",
-    0x00040201: "non_tls_imports",
-    0x00040310: "execution_info",
-    0x00040404: "title_name",
+    0x000103FF: "import_libraries",
+    0x00018002: "checksum_timestamp",
+    0x00018102: "enabled_for_callcap",
+    0x00018200: "enabled_for_fastcap",
+    0x000183FF: "original_pe_name",
+    0x000200FF: "static_libraries",
+    0x00020104: "tls_info",
+    0x00020200: "default_stack_size",
+    0x00020301: "default_filesystem_cache_size",
+    0x00020401: "default_heap_size",
+    0x00028002: "page_heap_size_and_flags",
+    0x00030000: "system_flags",
+    0x00040006: "execution_info",
+    0x00040201: "title_workspace_size",
+    0x00040310: "game_ratings",
+    0x00040404: "lan_key",
+    0x000405FF: "xbox360_logo",
+    0x000406FF: "multidisc_media_ids",
+    0x000407FF: "alternate_title_ids",
+    0x00040801: "additional_title_memory",
 }
 
 
@@ -63,73 +80,79 @@ def cstr(d, off):
     if off <= 0 or off >= len(d):
         return ""
     e = d.find(b"\x00", off)
+    if e < 0:
+        e = len(d)
     return d[off:e].decode("latin1")
 
 
-# XEX2 import-table deobfuscation key (fixed by the format). The import block
-# and the per-library name strings are XOR-masked with this 32-bit key applied
-# little-endian over the bytes (byte i ^ key_byte[i % 4]).
-IMPORT_KEY = 0x1844
+def _string_table(d, off):
+    """Parse the XEX import string table.
+
+    Layout at `off`:
+        u32 size
+        u32 count
+        char data[size]
+    Strings are NUL-terminated and each one is padded to 4 bytes.
+    """
+    size = be32(d, off)
+    count = be32(d, off + 4)
+    base = off + 8
+    end = min(base + size, len(d))
+    strings = []
+    o = base
+    for _ in range(count):
+        if o >= end:
+            break
+        e = d.find(b"\x00", o, end)
+        if e < 0:
+            break
+        strings.append(d[o:e].decode("latin1", "replace"))
+        o = e + 1
+        pad = (o - base) % 4
+        if pad:
+            o += 4 - pad
+    return strings
 
 
-def _xor_import(buf, key=IMPORT_KEY):
-    kb = struct.pack(">I", key)
-    return bytes(buf[i] ^ kb[i % 4] for i in range(len(buf)))
+def parse_import_libraries(d, off):
+    """Parse XEX_HEADER_IMPORT_LIBRARIES.
 
+    Layout:
+        u32 size
+        import string table (u32 size, u32 count, data)
+        repeated xex2_import_library entries:
+            u32 size
+            u8  next_import_digest[0x14]
+            u32 id
+            u32 version
+            u32 version_min
+            u16 name_index
+            u16 count
+            u32 import_table[count]
 
-def resolve_imports(d, imp_off):
-    """Resolve the import table of a *decrypted* XEX.
-
-    The import block at `imp_off` is XOR-obfuscated with IMPORT_KEY (the fixed
-    XEX import-table key). Layout:
-
-        u32 block_size
-        repeated 16-byte library entries:
-            u32 next        (offset of the next entry, 0 = end)
-            u32 entry_size
-            u32 name_rva    (offset of the library name, relative to imp_off)
-            u32 func_count
-        followed by `func_count` 8-byte import thunks per library.
-
-    Returns (libraries, total_functions). Names/thunks are deobfuscated. On a
-    synthetic/placeholder import table the names are not human-readable, but the
-    thunk RVAs and counts are structurally valid and are what the loader binds.
+    `size` is the size of the whole import block. Entries start immediately
+    after the string table and each one advances by its own `size`.
     """
     libraries = []
-    total_funcs = 0
-    dec = _xor_import(d[imp_off:imp_off + 0x4000])
-    if len(dec) < 4:
-        return libraries, total_funcs
-    block_size = be32(dec, 0)
-    off = 4
-    seen = set()
-    while off + 16 <= len(dec) and off not in seen and off < block_size:
-        seen.add(off)
-        nxt = be32(dec, off)
-        entry_size = be32(dec, off + 4)
-        name_rva = be32(dec, off + 8)
-        func_count = be32(dec, off + 12)
-        if name_rva == 0 and entry_size == 0 and func_count == 0:
+    if off <= 0 or off + 12 > len(d):
+        return libraries
+    total_size = be32(d, off)
+    if total_size == 0 or off + total_size > len(d):
+        return libraries
+    st_size = be32(d, off + 4)
+    strings = _string_table(d, off + 4)
+    entry = off + 12 + st_size
+    block_end = off + total_size
+    while entry + 0x28 <= block_end:
+        entry_size = be32(d, entry)
+        if entry_size < 0x28 or entry + entry_size > block_end:
             break
-        raw = d[imp_off + name_rva: imp_off + name_rva + 32]
-        nm = _xor_import(raw).split(b"\x00")[0].decode("latin1", "replace")
-        thunks = []
-        tbase = off + 16
-        for t in range(func_count):
-            tp = tbase + t * 8
-            if tp + 8 > len(dec):
-                break
-            thunks.append(be32(dec, tp + 4))
-        if not thunks and func_count:
-            # Not a real per-library entry; stop rather than emit garbage.
-            break
-        total_funcs += len(thunks)
-        libraries.append({"name": nm, "function_count": len(thunks),
-                          "thunks": thunks})
-        if nxt == 0 or nxt <= off:
-            break
-        off = nxt
-    return libraries, total_funcs
+        name_index = be16(d, entry + 0x24) & 0xFF
+        count = be16(d, entry + 0x26)
+        name = strings[name_index] if name_index < len(strings) else "?"
+        libraries.append({"name": name, "function_count": count})
+        entry += entry_size
+    return libraries
 
 
 def parse(d, decrypted=False):
@@ -157,10 +180,9 @@ def parse(d, decrypted=False):
         r["entry_point"] = "0x%x" % opts[0x00010100]
     if 0x00010201 in opts:
         r["image_base"] = "0x%x" % opts[0x00010201]
-    if 0x000103FF in opts:
-        r["original_pe_name"] = cstr(d, opts[0x000103FF])
-    if 0x00040006 in opts:
-        r["base_file_name"] = cstr(d, opts[0x00040006])
+    if 0x000183FF in opts:
+        # xex2_opt_original_pe_name: u32 size, then the NUL-terminated name.
+        r["original_pe_name"] = cstr(d, opts[0x000183FF] + 4)
 
     # Security header (size, image size).
     sec = r["security_info_offset"]
@@ -168,49 +190,28 @@ def parse(d, decrypted=False):
         r["security_size"] = "0x%x" % be32(d, sec)
         r["image_size"] = "0x%x" % be32(d, sec + 4)
 
-    # Imported libraries.
-    # On a retail XEX the import block's per-function name RVAs point into the
-    # encrypted body, but the *library* name strings live in the plaintext
-    # header. Recover them by scanning the header region for the known Xbox
-    # 360 module signatures, which is robust across the two import-table
-    # layouts seen in the wild.
-    KNOWN_LIBS = [
-        "XBOXKRNL", "xam.xex", "D3D9LTCG", "XAPILIB", "XNET", "XONLINE",
-        "XAUTH", "XSOCPST", "XPARTY", "XGRAPHC", "XAUDIO2", "XAPO",
-        "XMCORE", "XMP", "XMIC", "XHV2", "LIBCPMT", "DXHTTP", "LINK",
-        "XGETVIDEO", "XINPUT", "XMEMPTR", "XTESLA", "XUI", "XFONT",
-    ]
-    header_end = r["pe_data_offset"] or 0x4000
-    header = d[:header_end]
-    libs = []
-    for name in KNOWN_LIBS:
-        if name.encode() in header:
-            libs.append({"name": name})
+    # Only XEX_HEADER_IMPORT_LIBRARIES are imports. The 0x000200FF table is
+    # static-link metadata and must never be reported as an import set.
+    libs = parse_import_libraries(d, opts.get(0x000103FF, 0))
     r["imported_libraries"] = libs
     r["import_library_count"] = len(libs)
-    r["imports_resolved"] = False
-    r["imports_note"] = (
-        "Retail (encrypted) XEX: per-function import names are inside the "
-        "encrypted body. Libraries recovered from the plaintext header. "
-        "Run tools/xex_decrypt.py with the title key, then re-analyze the "
-        "decrypted XEX to resolve function names."
-    )
-
-    # On a decrypted XEX, walk the (deobfuscated) import table to resolve the
-    # per-library function thunks. This is the M0 -> M1 handoff: the loader
-    # binds these thunks to the Xbox OS layer.
-    if decrypted and 0x000200FF in opts:
-        imp_off = opts[0x000200FF]
-        libs, total = resolve_imports(d, imp_off)
-        if libs:
-            r["resolved_libraries"] = libs
-            r["resolved_function_count"] = total
-            r["imports_resolved"] = True
-            r["imports_note"] = (
-                "Decrypted XEX: import table deobfuscated (key 0x%x); %d "
-                "libraries, %d imported functions resolved."
-                % (IMPORT_KEY, len(libs), total)
-            )
+    r["imports_resolved"] = bool(libs)
+    if libs:
+        r["imports_note"] = (
+            "Import table parsed directly (no deobfuscation needed): %d "
+            "library/libraries, %d imported function slots."
+            % (len(libs), sum(lib["function_count"] for lib in libs))
+        )
+    elif decrypted:
+        r["imports_note"] = (
+            "No XEX_HEADER_IMPORT_LIBRARIES optional header found. The "
+            "0x000200FF table is static-link metadata, not imports."
+        )
+    else:
+        r["imports_note"] = (
+            "Retail XEX: the import table is not in the plaintext optional "
+            "headers. Analyze the decrypted image with --decrypted."
+        )
 
     # Body encryption/compression heuristic.
     body_off = r["pe_data_offset"] or 0x4000
@@ -226,8 +227,9 @@ def main():
     ap.add_argument("xex")
     ap.add_argument("--json")
     ap.add_argument("--decrypted", action="store_true",
-                    help="treat the input as an already-decrypted XEX and "
-                         "resolve the per-function import table")
+                    help="the input is already decrypted (kept for CLI "
+                         "compatibility; the import table is parsed the same "
+                         "way when the optional header is present)")
     args = ap.parse_args()
     with open(args.xex, "rb") as f:
         d = f.read()

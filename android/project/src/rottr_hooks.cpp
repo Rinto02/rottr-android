@@ -93,7 +93,7 @@ VkSurfaceKHR RottrHook_CreateVulkanSurface(void* sdl_window, VkInstance instance
 void RottrHook_GetPhysicalDeviceFeatures(VkPhysicalDeviceFeatures* features) {
     if (!features) return;
     
-    // Enable features required by the game / Xenos emulation
+    // Enable features required by the Xenos command processor
     features->geometryShader = VK_TRUE;
     features->tessellationShader = VK_TRUE;
     features->shaderInt64 = VK_TRUE;
@@ -116,7 +116,7 @@ void RottrHook_GetPhysicalDeviceFeatures(VkPhysicalDeviceFeatures* features) {
     features->variableMultisampleRate = VK_TRUE;
     features->inheritedQueries = VK_TRUE;
     
-    LOGI("Physical device features configured for Xenos emulation");
+    LOGI("Physical device features configured for the Xenos command processor");
 }
 
 // Diagnostic hook: called after Vulkan instance creation

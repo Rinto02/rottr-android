@@ -1,3 +1,9 @@
+// Legacy host-side import binder for the original hand-written runtime.
+// The Android/ReXGlue build uses the generated import table instead; this
+// file is kept for the host tests only. Its synthetic-test table is not the
+// production loader: the real XEX uses XEX_HEADER_IMPORT_LIBRARIES (0x103FF)
+// and plaintext entries.
+
 #include "xbox/xbox_imports.h"
 
 #include <cstring>

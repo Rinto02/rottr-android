@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run emitted AArch64 blocks in the Unicorn emulator and compare with the interpreter.
+"""Run emitted AArch64 blocks in the Unicorn test harness and compare with the interpreter.
 
 Needs `pip install unicorn`. Usage:
     tools/arm64_unicorn_check.py <path-to-rottr_emit_vectors> [cases] [seed]

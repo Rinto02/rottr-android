@@ -12,15 +12,15 @@ static void run() {
     // Test the resolver with known modules
     uint64_t va;
     
-    // XBOXKRNL imports
-    va = xbox_import_resolver("XBOXKRNL", 0, nullptr);  // MmAllocatePhysicalMemory
+    // xboxkrnl.exe imports
+    va = xbox_import_resolver("xboxkrnl.exe", 0, nullptr);  // MmAllocatePhysicalMemory
     CHECK(va != 0);
     CHECK(va >= 0x90000000);
     
-    va = xbox_import_resolver("XBOXKRNL", 10, nullptr); // KeDelayExecutionThread
+    va = xbox_import_resolver("xboxkrnl.exe", 10, nullptr); // KeDelayExecutionThread
     CHECK(va != 0);
     
-    va = xbox_import_resolver("XBOXKRNL", 99, nullptr); // Unknown ordinal
+    va = xbox_import_resolver("xboxkrnl.exe", 99, nullptr); // Unknown ordinal
     CHECK(va == 0);
     
     // xam.xex imports
@@ -32,10 +32,6 @@ static void run() {
     
     va = xbox_import_resolver("xam.xex", 99, nullptr);  // Unknown ordinal
     CHECK(va == 0);
-    
-    // D3D9LTCG
-    va = xbox_import_resolver("D3D9LTCG", 0, nullptr);
-    CHECK(va != 0);
     
     // Unknown module
     va = xbox_import_resolver("UNKNOWN_MODULE", 0, nullptr);
