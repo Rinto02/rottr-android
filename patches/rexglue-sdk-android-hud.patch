@@ -1,0 +1,133 @@
+--- a/src/ui/overlay/debug_overlay.cpp
++++ b/src/ui/overlay/debug_overlay.cpp
+@@ -27,71 +27,18 @@
+ 
+ DebugOverlayDialog::~DebugOverlayDialog() {}
+ 
++// The app draws its own HUD. This overlay only publishes the guest frame rate for it (read by
++// the Android launcher through dlsym) and draws nothing, so no SDK text or build stamp shows.
++extern "C" __attribute__((visibility("default"))) volatile float rex_android_guest_fps = 0.0f;
++
+ bool DebugOverlayDialog::Draw(ImGuiIO& io) {
+-  ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
+-#ifdef REXGLUE_ENABLE_PERF_COUNTERS
+-  ImGui::SetNextWindowSize(ImVec2(280, 280), ImGuiCond_FirstUseEver);
+-#else
+-  ImGui::SetNextWindowSize(ImVec2(220, 60), ImGuiCond_FirstUseEver);
+-#endif
+-  ImGui::SetNextWindowBgAlpha(context_.base.ui.GetStyle().metrics.window_alpha.hud);
+-  if (ImGui::Begin("Debug##overlay", nullptr, ImGuiWindowFlags_NoCollapse)) {
+-    if (FrameStatsProvider& provider = context_.frame_stats) {
+-      auto stats = provider();
+-      if (stats.frame_count > 0) {
+-        ImGui::Text("Guest: %.1f FPS (%.2f ms)", stats.fps, stats.frame_time_ms);
+-      }
++  (void)io;
++  if (FrameStatsProvider& provider = context_.frame_stats) {
++    auto stats = provider();
++    if (stats.frame_count > 0) {
++      rex_android_guest_fps = static_cast<float>(stats.fps);
+     }
+-#ifdef REXGLUE_ENABLE_PERF_COUNTERS
+-    ImGui::Separator();
+-
+-    auto ft_us = rex::platform::GetSnapshotCounter(rex::platform::CounterID::kFrameTimeUs);
+-    f32 ft_ms = static_cast<f32>(ft_us) / 1000.0f;
+-    frame_time_history_[frame_history_idx_] = ft_ms;
+-    frame_history_idx_ = (frame_history_idx_ + 1) % kFrameHistorySize;
+-    ImGui::PlotLines("##ft", frame_time_history_.data(), kFrameHistorySize,
+-                     static_cast<int>(frame_history_idx_), "Frame (ms)", 0.0f, 50.0f,
+-                     ImVec2(200, 40));
+-
+-    ImGui::Text("Draw: %" PRId64 "  Stalls: %" PRId64 "  Verts: %" PRId64, Snapshot("draw_calls"),
+-                Snapshot("command_buffer_stalls"), Snapshot("vertices_processed"));
+-
+-    ImGui::Text("XMA: %" PRId64 "  Lat: %.1fms  BufQ: %" PRId64, Snapshot("xma_frames_decoded"),
+-                static_cast<f32>(Snapshot("audio_frame_latency_us")) / 1000.0f,
+-                Snapshot("buffer_queue_depth"));
+-
+-    ImGui::Text("Dispatch: %" PRId64 "  IRQ: %" PRId64, Snapshot("functions_dispatched"),
+-                Snapshot("interrupt_dispatches"));
+-
+-    ImGui::Text("Threads: %" PRId64 "  APC: %" PRId64 "  Contention: %" PRId64,
+-                Snapshot("active_threads"), Snapshot("apc_queue_depth"),
+-                Snapshot("critical_region_contentions"));
+-
+-    auto tex_h = Snapshot("texture_cache_hits");
+-    auto tex_m = Snapshot("texture_cache_misses");
+-    auto pip_h = Snapshot("pipeline_cache_hits");
+-    auto pip_m = Snapshot("pipeline_cache_misses");
+-    ImGui::Text("TexCache: %" PRId64 "/%" PRId64 "  PipeCache: %" PRId64 "/%" PRId64, tex_h,
+-                tex_h + tex_m, pip_h, pip_h + pip_m);
+-#endif
+-  }
+-  ImGui::End();
+-
+-  auto text_size = ImGui::CalcTextSize(rex::GetBuildStamp());
+-  f32 padding = ImGui::GetStyle().WindowPadding.x * 2.0f;
+-  f32 bottom_offset = io.DisplaySize.y * 0.03f;
+-  ImGui::SetNextWindowPos(ImVec2((io.DisplaySize.x - text_size.x - padding) * 0.5f,
+-                                 io.DisplaySize.y - text_size.y - bottom_offset));
+-  ImGui::SetNextWindowSize(ImVec2(0, 0));
+-  ImGui::PushStyleColor(ImGuiCol_Text, ToImVec4(context_.base.ui.GetStyle().debug.muted_text));
+-  if (ImGui::Begin("##watermark", nullptr,
+-                   ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground |
+-                       ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
+-                       ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize)) {
+-    ImGui::TextUnformatted(rex::GetBuildStamp());
+   }
+-  ImGui::End();
+-  ImGui::PopStyleColor();
+   return true;
+ }
+ 
+--- a/src/gpu/xenos/vulkan/command_processor.cpp
++++ b/src/gpu/xenos/vulkan/command_processor.cpp
+@@ -10,6 +10,7 @@
+  */
+ 
+ #include <algorithm>
++#include <cstdlib>
+ #include <array>
+ #include <bit>
+ #include <cstdint>
+@@ -2402,6 +2403,39 @@
+                                            : static_cast<const void*>(GetGammaRamp256EntryTable()),
+                         gamma_ramp_size);
+           }
++#if defined(__ANDROID__)
++          {
++            static u32 gamma_log_count = 0;
++            if (gamma_log_count < 3 || gamma_log_count % 900 == 0) {
++              const xenos::reg::DC_LUT_PWL_DATA* pwl = GetGammaRampPWLRGB();
++              REXGPU_INFO(
++                  "gamma ramp: format={} pwl={} bypass={} pwl[0]=({:#x},{:#x}) pwl[64]=({:#x},{:#x}) "
++                  "pwl[127]=({:#x},{:#x})",
++                  static_cast<u32>(frontbuffer_format), use_pwl_gamma_ramp,
++                  std::getenv("REX_BYPASS_GAMMA") != nullptr, u32(pwl[0].base), u32(pwl[0].delta),
++                  u32(pwl[64 * 3].base), u32(pwl[64 * 3].delta), u32(pwl[127 * 3].base),
++                  u32(pwl[127 * 3].delta));
++            }
++            ++gamma_log_count;
++            if (std::getenv("REX_BYPASS_GAMMA")) {
++              if (use_pwl_gamma_ramp) {
++                auto* e = reinterpret_cast<u16*>(gamma_ramp_frame_upload);
++                for (u32 i = 0; i < 128; ++i) {
++                  for (u32 j = 0; j < 3; ++j) {
++                    e[(i * 3 + j) * 2] = static_cast<u16>((i * 0xFFFF / 0x7F) & ~UINT32_C(0x3F));
++                    e[(i * 3 + j) * 2 + 1] = i < 0x7F ? 0x200 : 0;
++                  }
++                }
++              } else {
++                auto* e = reinterpret_cast<u32*>(gamma_ramp_frame_upload);
++                for (u32 i = 0; i < 256; ++i) {
++                  u32 v = i * 0x3FF / 0xFF;
++                  e[i] = v | (v << 10) | (v << 20);
++                }
++              }
++            }
++          }
++#endif
+           bool gamma_ramp_has_upload_buffer = gamma_ramp_upload_buffer_memory_ != VK_NULL_HANDLE;
+           VkPipelineStageFlags gamma_ramp_read_stage_mask =
+               VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;

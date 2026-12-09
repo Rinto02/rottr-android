@@ -7,6 +7,7 @@
 
 #include <android/log.h>
 #include <dlfcn.h>
+#include <jni.h>
 #include <stdlib.h>
 #if defined(ROTTR_HAVE_ADRENOTOOLS)
 #include <adrenotools/driver.h>
@@ -17,6 +18,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <system_error>
 
@@ -54,6 +56,16 @@ std::filesystem::path FindGameImage() {
 }
 
 #if defined(__ANDROID__)
+// Launcher switches that the SDK reads from the environment.
+void ApplyLauncherEnv(const char* app_root) {
+  std::ifstream in(std::filesystem::path(app_root) / "rottr.toml");
+  std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  if (text.find("\"rottr.bypass_gamma\" = true") != std::string::npos) {
+    setenv("REX_BYPASS_GAMMA", "1", 1);
+    REXLOG_INFO("compat: gamma ramp bypass is on");
+  }
+}
+
 // Custom GPU driver. The launcher writes files/driver/active.txt ("<dir>\n<library>\n") when
 // the user selected an installed driver. libadrenotools then opens a libvulkan that uses that
 // driver, and its handle is passed to the SDK through REX_VULKAN_LIB_HANDLE. Any failure just
@@ -194,6 +206,7 @@ class RottrApp : public rex::app::TitleApp {
         return set;
       }
       LogLauncherConfigFile(internal);
+      ApplyLauncherEnv(internal);
       SetupCustomDriver(internal);
     }
     const std::filesystem::path image = FindGameImage();
@@ -254,3 +267,18 @@ const AndroidRuntimeInit g_android_runtime_init;
 #endif
 
 REX_TITLE_APP(RottrApp)
+
+#if defined(__ANDROID__)
+// Guest frame rate for the Java HUD; published by the patched SDK debug overlay.
+extern "C" JNIEXPORT jfloat JNICALL Java_com_rottr_android_RottrActivity_nativeGuestFps(JNIEnv*,
+                                                                                         jclass) {
+  static volatile float* fps = nullptr;
+  if (!fps) {
+    void* lib = dlopen("librexui.so", RTLD_NOW | RTLD_NOLOAD);
+    if (lib) {
+      fps = static_cast<volatile float*>(dlsym(lib, "rex_android_guest_fps"));
+    }
+  }
+  return fps ? *fps : -1.0f;
+}
+#endif

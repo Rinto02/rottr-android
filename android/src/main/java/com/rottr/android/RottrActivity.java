@@ -133,6 +133,16 @@ public class RottrActivity extends SDLActivity {
     }
 
     /** Return to the launcher when Android Back is used. */
+    private static native float nativeGuestFps();
+
+    static float guestFps() {
+        try {
+            return nativeGuestFps();
+        } catch (Throwable t) {
+            return -1f;
+        }
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
@@ -198,12 +208,21 @@ public class RottrActivity extends SDLActivity {
                 addContentView(new TouchControls(this),
                         new android.view.ViewGroup.LayoutParams(-1, -1));
             }
-            if (p.getBoolean("hud", false)) {
-                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                    SDLActivity.onNativeKeyDown(android.view.KeyEvent.KEYCODE_F3);
-                    SDLActivity.onNativeKeyUp(android.view.KeyEvent.KEYCODE_F3);
-                }, 15000);
-            }
+            final HudView hud = new HudView(this);
+            android.widget.FrameLayout.LayoutParams hp = new android.widget.FrameLayout.LayoutParams(-2, -2);
+            hp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+            hp.leftMargin = 24;
+            hp.topMargin = 24;
+            addContentView(hud, hp);
+            hud.setVisibility(p.getBoolean("hud", false) ? android.view.View.VISIBLE : android.view.View.GONE);
+            TouchControls.onHud = () -> hud.setVisibility(
+                    hud.getVisibility() == android.view.View.VISIBLE ? android.view.View.GONE
+                                                                     : android.view.View.VISIBLE);
+            // Turns on the SDK overlay once; it draws nothing but feeds the guest FPS to the HUD.
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                SDLActivity.onNativeKeyDown(android.view.KeyEvent.KEYCODE_F3);
+                SDLActivity.onNativeKeyUp(android.view.KeyEvent.KEYCODE_F3);
+            }, 8000);
         } catch (Throwable t) {
             add("overlay setup failed: " + t);
             flush();

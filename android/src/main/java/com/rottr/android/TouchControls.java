@@ -22,6 +22,7 @@ import java.util.Map;
  * Tab = Back, F3 = debug overlay). Sticks are digital (8 directions).
  */
 final class TouchControls extends View {
+    static Runnable onHud;
     private static final int NONE = -1;
     private static final int STICK = 100;
     private static final int LOOK = 101;
@@ -117,6 +118,10 @@ final class TouchControls extends View {
     }
 
     private void setKey(int key, boolean down) {
+        if (key == KeyEvent.KEYCODE_F3) {
+            if (down && onHud != null) onHud.run();
+            return;
+        }
         Integer n = refs.get(key);
         int c = n == null ? 0 : n;
         if (down) {

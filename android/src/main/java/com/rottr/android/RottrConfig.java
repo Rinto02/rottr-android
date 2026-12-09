@@ -49,7 +49,7 @@ final class RottrConfig {
         if (!iso.isEmpty()) put(s, "title.game_root", q(iso));
 
         // Graphics
-        put(s, "gpu.driver", q(p.getString("gpu_driver", "vulkan")));
+        put(s, "gpu.driver", q("vulkan"));
         put(s, "gpu.vulkan.render_target_path", q(p.getString("rt_path", "fbo")));
         String res = p.getString("resolution", "1280x720");
         String[] wh = res.split("x");
@@ -90,6 +90,9 @@ final class RottrConfig {
         // output on Adreno, so it is off unless the user turns it on.
         put(s, "gpu.vulkan.sparse_shared_memory", String.valueOf(p.getBoolean("sparse", false)));
         put(s, "gpu.vulkan.dynamic_rendering", String.valueOf(p.getBoolean("dyn_render", true)));
+        if (p.getBoolean("bypass_gamma", false)) {
+            put(s, "rottr.bypass_gamma", "true");
+        }
         put(s, "gpu.vulkan.pipeline_creation_threads", p.getString("pipeline_threads", "-1"));
 
         // Audio, input, logging

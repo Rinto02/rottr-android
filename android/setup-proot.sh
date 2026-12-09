@@ -81,6 +81,15 @@ else
   echo "Applied Android custom-driver patch"
 fi
 
+# App HUD feed (guest FPS) and gamma-ramp diagnostics; hides the SDK overlay text.
+hud_patch="$repo/patches/rexglue-sdk-android-hud.patch"
+if git -C "$sdk" apply --check -R "$hud_patch" > /dev/null 2>&1; then
+  echo "Android HUD patch already applied"
+else
+  git -C "$sdk" apply "$hud_patch" || { echo "failed to apply $hud_patch" >&2; exit 1; }
+  echo "Applied Android HUD patch"
+fi
+
 # libadrenotools (custom Adreno driver loader), pinned.
 adrenotools_rev=8fae8ce
 adrenotools_dir="$proj/third_party/libadrenotools"

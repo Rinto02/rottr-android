@@ -174,9 +174,6 @@ public class RottrLauncher extends Activity {
                 v -> requestAllFiles()));
 
         l.addView(section("GRAPHICS"));
-        l.addView(choice("Graphics driver", "gpu_driver", "vulkan",
-                new String[] {"Vulkan (system driver)", "Null (no picture, for testing)"},
-                new String[] {"vulkan", "null"}));
         View drv = row("Custom GPU driver", driverLabel(), v -> driverDialog());
         driverSub = (TextView) ((LinearLayout) drv).getChildAt(1);
         l.addView(drv);
@@ -211,6 +208,8 @@ public class RottrLauncher extends Activity {
         l.addView(section("COMPATIBILITY (try if the picture is wrong)"));
         l.addView(toggle("Sparse shared memory", "Off is safer on Adreno; turn on only to compare",
                 "sparse", false));
+        l.addView(toggle("Bypass gamma ramp", "Colour test: turn on if the whole picture is one tint",
+                "bypass_gamma", false));
         l.addView(toggle("Dynamic rendering", "Turn off if the picture is flat or garbled",
                 "dyn_render", true));
         l.addView(toggle("Performance HUD", "Opens the SDK debug overlay a few seconds after start; "
