@@ -51,6 +51,9 @@ static const char* kRequiredInstanceExtensions[] = {
 const char** RottrHook_GetRequiredVulkanInstanceExtensions(uint32_t* out_count) {
     *out_count = sizeof(kRequiredInstanceExtensions) / sizeof(kRequiredInstanceExtensions[0]);
     LOGI("GetRequiredVulkanInstanceExtensions: %u extensions", *out_count);
+    for (uint32_t i = 0; i < *out_count; ++i) {
+        LOGI("  Required extension[%u]: %s", i, kRequiredInstanceExtensions[i]);
+    }
     return kRequiredInstanceExtensions;
 }
 
@@ -63,6 +66,8 @@ VkSurfaceKHR RottrHook_CreateVulkanSurface(void* sdl_window, VkInstance instance
     // SDL_Vulkan_CreateSurface expects an SDL_Window* and VkInstance
     VkSurfaceKHR surface = VK_NULL_HANDLE;
     SDL_Window* window = static_cast<SDL_Window*>(sdl_window);
+    
+    LOGI("CreateVulkanSurface: window=%p instance=%p", window, static_cast<void*>(instance));
     
     if (!SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface)) {
         LOGE("SDL_Vulkan_CreateSurface failed: %s", SDL_GetError());
