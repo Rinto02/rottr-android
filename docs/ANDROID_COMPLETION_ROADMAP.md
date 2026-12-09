@@ -1,8 +1,14 @@
-# Android Completion Roadmap
+# ROTTR Recompiled — Android Completion Roadmap
 
+**Project name:** ROTTR Recompiled  
 **Repository:** `Rinto02/rottr-android`  
-**Target:** Rise of the Tomb Raider, Android `arm64-v8a`  
+**Game:** *Rise of the Tomb Raider*  
+**Target:** Android `arm64-v8a`  
 **Status:** Experimental. The APK build is proven; complete game boot and gameplay are not.
+
+## Naming requirement
+
+The project name is **ROTTR Recompiled**. All future code contributions, documentation, app-facing labels, logs, workflow descriptions, and release notes must use this exact project name. Do not call the project “Rise Recompiled”. The original title *Rise of the Tomb Raider* may be used only to identify the game itself. Keep technical identifiers such as package names and library names unchanged unless explicitly requested.
 
 This roadmap follows the current ReXGlue implementation documented in [REXGLUE_PLAN.md](REXGLUE_PLAN.md), [REX_LOG.md](REX_LOG.md), and [AGENT_GUIDE.md](AGENT_GUIDE.md). It supersedes obsolete DXVK/D3D9 and hand-written PPC-emitter tasks where they conflict with the active ReXGlue path.
 
@@ -168,7 +174,7 @@ Test and fix, in order:
 
 - Read `AGENTS.md`, this roadmap, `docs/REXGLUE_PLAN.md`, `docs/REX_LOG.md`, and the relevant source before editing.
 - Inspect repository status and current branch/head before every commit. Never overwrite unrelated changes.
-- Make one minimal, logically isolated fix at a time.
+- Make one minimal, logically isolated change at a time.
 - Show the exact diff and identify every changed file.
 - Run relevant tests/builds and quote actual output. If a test cannot be run, mark it **not run**.
 - For runtime changes, obtain a new Android device log; CI success is not runtime proof.
