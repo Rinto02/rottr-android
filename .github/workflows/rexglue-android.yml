@@ -146,7 +146,8 @@ jobs:
             android/project/src/rottr_hooks.cpp \
             android/setup-proot.sh \
             android/proot-android-arm64.toolchain.cmake \
-            patches/rexglue-sdk-android.patch | sha256sum | cut -d' ' -f1)
+            patches/rexglue-sdk-android.patch \
+            patches/rexglue-sdk-android-surface.patch | sha256sum | cut -d' ' -f1)
           private_source=$(git -C private-source rev-parse HEAD)
           rexglue_sdk=$(git -C "$REXSDK_DIR" rev-parse HEAD)
           clang_version=$(clang++-20 --version | head -n 1)

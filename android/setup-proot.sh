@@ -52,6 +52,16 @@ if ! git -C "$sdk" apply --check -R "$repo/patches/rexglue-sdk-android.patch" > 
   exit 1
 fi
 
+# Android Vulkan surface support (VK_KHR_android_surface) is applied on top, so the
+# Docker image does not need rebuilding when this patch changes.
+surface_patch="$repo/patches/rexglue-sdk-android-surface.patch"
+if git -C "$sdk" apply --check -R "$surface_patch" > /dev/null 2>&1; then
+  echo "Android surface patch already applied"
+else
+  git -C "$sdk" apply "$surface_patch" || { echo "failed to apply $surface_patch" >&2; exit 1; }
+  echo "Applied Android surface patch"
+fi
+
 step "preloaded Android NDK toolchain"
 [ -f "$ndk/build/cmake/android.toolchain.cmake" ] || { echo "missing Android NDK at $ndk" >&2; exit 1; }
 [ -d "$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot" ] || { echo "missing NDK sysroot" >&2; exit 1; }

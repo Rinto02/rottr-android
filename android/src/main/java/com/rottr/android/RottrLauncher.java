@@ -113,8 +113,9 @@ public class RottrLauncher extends Activity {
         col.setGravity(Gravity.CENTER_VERTICAL);
         col.setPadding(dp(32), dp(16), dp(16), dp(36));
         TextView a = label("R I S E   O F   T H E", 14, GOLD, true);
-        TextView t = label("TOMB RAIDER", 40, TEXT, true);
-        t.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        TextView t = label("TOMB RAIDER", 46, TEXT, true);
+        t.setTypeface(font("anton_regular"));
+        t.setLetterSpacing(0.03f);
         TextView s = label("ROTTR RECOMPILED  •  UNOFFICIAL ANDROID PORT", 12, GOLD, true);
         col.addView(a);
         col.addView(t);
@@ -253,12 +254,22 @@ public class RottrLauncher extends Activity {
 
     // ---- widgets ----
 
+    /** Bundled fonts (res/font): Montserrat for UI text, Anton for the title. */
+    private Typeface font(String name) {
+        try {
+            int id = getResources().getIdentifier(name, "font", getPackageName());
+            Typeface f = id != 0 ? getResources().getFont(id) : null;
+            if (f != null) return f;
+        } catch (Throwable ignored) {}
+        return Typeface.DEFAULT;
+    }
+
     private TextView label(String s, int sp, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(sp);
         t.setTextColor(color);
-        t.setTypeface(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL);
+        t.setTypeface(font(bold ? "montserrat_bold" : "montserrat_medium"));
         if (bold && sp <= 16) t.setLetterSpacing(0.12f);
         return t;
     }
