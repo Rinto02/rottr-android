@@ -15,15 +15,15 @@ rexglue_project(rottr OUTPUT_DIR generated/decrypted_default)
 
 if (ANDROID)
   # SDLActivity loads libmain.so and calls its exported SDL_main().
-  add_library(main SHARED src/main.cpp)
+  add_library(main SHARED main.cpp)
   rexglue_setup_target(main)
   # ReXGlue's Android WSI creates the surface from SDL's ANativeWindow.
   target_link_libraries(main PRIVATE SDL3::SDL3-shared vulkan log)
 else ()
   if (WIN32)
-    add_executable(rottr WIN32 src/main.cpp)
+    add_executable(rottr WIN32 main.cpp)
   else ()
-    add_executable(rottr src/main.cpp)
+    add_executable(rottr main.cpp)
   endif ()
   rexglue_setup_target(rottr)
 endif ()

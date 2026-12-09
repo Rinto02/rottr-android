@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Builds android/build/rottr-debug.apk from the arm64-v8a libraries that
-# android/setup-proot.sh produces in ~/rottr-rex/out/build/android-arm64.
+# android/setup-proot.sh produces in android/project/out/build/android-arm64.
 #
 # The app is SDL3's SDLActivity (org.libsdl.app) plus libmain.so, the recompiled
 # game whose SDL_main() the activity calls. No game data is put in the APK.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-native=${ROTTR_NATIVE_BUILD:-$HOME/rottr-rex/out/build/android-arm64}
+native=${ROTTR_NATIVE_BUILD:-$here/project/out/build/android-arm64}
 sdk=${ANDROID_SDK_ROOT:-/opt/android-sdk}
 bt=$sdk/build-tools/36.0.0
 # minSdk 28, targetSdk 36, compiled against the highest installed platform.

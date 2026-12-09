@@ -102,27 +102,19 @@ jobs:
           rm -rf android/project/generated/decrypted_default
           cp -a private-source/rottr-rex/generated/decrypted_default android/project/generated/
 
-      - name: Point generated manifest at private XEX checkout
+      - name: Verify private XEX and generated-source manifest paths
         env:
           ROTTR_PROJECT: ${{ github.workspace }}/android/project
         run: |
-          test -f "$ROTTR_PROJECT/generated/decrypted_default/sources.cmake"
+          set -euo pipefail
           test -f "$GITHUB_WORKSPACE/private-source/decrypted_default.xex"
-          python3 - "$ROTTR_PROJECT/rottr_manifest.toml" <<'PY'
-          import pathlib, sys
-          path = pathlib.Path(sys.argv[1])
-          text = path.read_text()
-          text = text.replace(
-              'game_root = "../../mnt/downloads/workspace/rottr"',
-              'game_root = "../../private-source"',
-          )
-          text = text.replace(
-              'file_path = "../../mnt/downloads/workspace/rottr/decrypted_default.xex"',
-              'file_path = "../../private-source/decrypted_default.xex"',
-          )
-          path.write_text(text)
-          PY
-          grep -n 'game_root\|file_path\|out_directory_path' "$ROTTR_PROJECT/rottr_manifest.toml"
+          test -f "$ROTTR_PROJECT/generated/decrypted_default/sources.cmake"
+          test -f "$ROTTR_PROJECT/generated/decrypted_default/rottr_init.h"
+          grep -F 'game_root = "../../private-source"' "$ROTTR_PROJECT/rottr_manifest.toml"
+          grep -F 'file_path = "../../private-source/decrypted_default.xex"' "$ROTTR_PROJECT/rottr_manifest.toml"
+          grep -F 'out_directory_path = "generated/decrypted_default"' "$ROTTR_PROJECT/rottr_manifest.toml"
+          test -f "$ROTTR_PROJECT/../../private-source/decrypted_default.xex"
+          echo "Private XEX and generated ReXGlue source paths are valid."
 
       - name: Restore private prebuilt Android PPC libraries
         id: native-cache

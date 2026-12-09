@@ -1,5 +1,5 @@
 # ReXGlue v0.13.1 project configuration.
-# CI rewrites game_root and file_path to the private ROTTR-PPC checkout.
+# Paths are relative to this project and resolve to the private checkout in CI.
 [project]
 name = "rottr"
 sdk_version = "0.13.1"

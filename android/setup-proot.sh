@@ -14,7 +14,7 @@ set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 sdk=${REXSDK_DIR:-$HOME/rexglue-sdk}
-proj=${ROTTR_PROJECT:-$HOME/rottr-rex}
+proj=${ROTTR_PROJECT:-$repo/android/project}
 xex=${ROTTR_XEX:-$repo/decrypted_default.xex}
 ndk=${NDK_ROOT:-$HOME/ndk/android-ndk-r29}
 jobs=${JOBS:-$(nproc)}
@@ -88,17 +88,19 @@ builtins=$(echo "$ndk"/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/*/lib/lin
 step "prebuilt host rexglue tool"
 [ -x "$host_tool" ] || { echo "missing prebuilt host tool $host_tool in Docker image" >&2; exit 1; }
 
-step "rottr project + Android overlay"
-if [ ! -f "$proj/rottr_manifest.toml" ]; then
-  "$host_tool" init --project-name rottr --xex-path "$xex" --project-root "$proj"
-fi
-# main.cpp defines SDL_main on Android; CMakeLists makes it libmain.so.
-if [ "$repo/android/project/main.cpp" != "$proj/src/main.cpp" ]; then
-  cp "$repo/android/project/main.cpp" "$proj/src/main.cpp"
-fi
-if [ "$repo/android/project/CMakeLists.txt" != "$proj/CMakeLists.txt" ]; then
-  cp "$repo/android/project/CMakeLists.txt" "$proj/CMakeLists.txt"
-fi
+step "ReXGlue Android project + private generated sources"
+[ -f "$proj/CMakeLists.txt" ] || { echo "missing ReXGlue project CMakeLists.txt at $proj" >&2; exit 1; }
+[ -f "$proj/rottr_manifest.toml" ] || { echo "missing $proj/rottr_manifest.toml" >&2; exit 1; }
+[ -f "$proj/main.cpp" ] || { echo "missing Android SDL_main source at $proj/main.cpp" >&2; exit 1; }
+[ -f "$proj/generated/decrypted_default/sources.cmake" ] || {
+  echo "missing staged ReXGlue sources.cmake; check private generated source checkout" >&2
+  exit 1
+}
+[ -f "$proj/generated/decrypted_default/rottr_init.h" ] || {
+  echo "missing generated rottr_init.h; private codegen output is incomplete" >&2
+  exit 1
+}
+[ -f "$xex" ] || { echo "missing private XEX at $xex" >&2; exit 1; }
 
 step "arm64-v8a cross-build (this is the long one)"
 cmake -S "$proj" -B "$build" -G Ninja \
