@@ -12,6 +12,8 @@
 #include <string>
 #include <cstring>
 #include <cstdio>
+#include <cerrno>
+#include <sys/mman.h>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "rottr-hooks", __VA_ARGS__)
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, "rottr-hooks", __VA_ARGS__)
