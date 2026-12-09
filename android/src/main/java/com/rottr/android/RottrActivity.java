@@ -1,0 +1,174 @@
+package com.rottr.android;
+
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.MediaStore;
+
+import org.libsdl.app.SDLActivity;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.util.List;
+
+/**
+ * SDLActivity plus crash diagnostics that need no permission and no adb.
+ *
+ * Every start writes "rottr_crash_log.txt" to the Downloads folder (MediaStore,
+ * no permission needed) and to the app's own files dir. It contains: why the
+ * previous process died (ApplicationExitInfo, including the native tombstone
+ * text for a signal crash), this process's logcat, library load errors and any
+ * uncaught Java exception.
+ */
+public class RottrActivity extends SDLActivity {
+    private static final String NAME = "rottr_crash_log.txt";
+    private final StringBuilder report = new StringBuilder();
+
+    private void add(String s) {
+        synchronized (report) { report.append(s).append('\n'); }
+    }
+
+    private void flush() {
+        String text;
+        synchronized (report) { text = report.toString(); }
+        try {
+            File dir = getExternalFilesDir(null);
+            if (dir == null) dir = getFilesDir();
+            try (FileOutputStream out = new FileOutputStream(new File(dir, NAME))) {
+                out.write(text.getBytes("UTF-8"));
+            }
+        } catch (Throwable ignored) {}
+        try {
+            ContentResolver cr = getContentResolver();
+            Uri uri = null;
+            if (Build.VERSION.SDK_INT >= 29) {
+                Uri coll = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+                try (Cursor c = cr.query(coll, new String[] {MediaStore.MediaColumns._ID},
+                        MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[] {NAME}, null)) {
+                    if (c != null && c.moveToFirst()) {
+                        uri = android.content.ContentUris.withAppendedId(coll, c.getLong(0));
+                    }
+                }
+                if (uri == null) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, NAME);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download");
+                    uri = cr.insert(coll, v);
+                }
+                if (uri != null) {
+                    try (OutputStream o = cr.openOutputStream(uri, "wt")) {
+                        o.write(text.getBytes("UTF-8"));
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private static String printable(byte[] b) {
+        StringBuilder sb = new StringBuilder();
+        StringBuilder run = new StringBuilder();
+        for (byte x : b) {
+            if (x >= 32 && x < 127) {
+                run.append((char) x);
+            } else {
+                if (run.length() >= 4) sb.append(run).append('\n');
+                run.setLength(0);
+            }
+        }
+        if (run.length() >= 4) sb.append(run).append('\n');
+        return sb.toString();
+    }
+
+    private void previousExit() {
+        if (Build.VERSION.SDK_INT < 30) return;
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            List<ApplicationExitInfo> list = am.getHistoricalProcessExitReasons(getPackageName(), 0, 3);
+            add("== previous process exits (newest first) ==");
+            for (ApplicationExitInfo e : list) {
+                add("time=" + e.getTimestamp() + " reason=" + e.getReason() + " status=" + e.getStatus()
+                        + " importance=" + e.getImportance() + " desc=" + e.getDescription());
+                try (InputStream in = e.getTraceInputStream()) {
+                    if (in != null) {
+                        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) > 0 && bo.size() < (1 << 20)) bo.write(buf, 0, n);
+                        add("-- native/ANR trace text --");
+                        add(printable(bo.toByteArray()));
+                    }
+                } catch (Throwable t) { add("trace read failed: " + t); }
+            }
+        } catch (Throwable t) {
+            add("exit info failed: " + t);
+        }
+    }
+
+    private void logcat() {
+        try {
+            Process p = new ProcessBuilder("logcat", "-d", "-v", "threadtime", "-t", "3000")
+                    .redirectErrorStream(true).start();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+                add("== logcat (own app, last 3000 lines) ==");
+                String line;
+                while ((line = r.readLine()) != null) add(line);
+            }
+        } catch (Throwable t) {
+            add("logcat failed: " + t);
+        }
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        add("rottr diag: sdk=" + Build.VERSION.SDK_INT + " device=" + Build.MANUFACTURER + " "
+                + Build.MODEL + " abis=" + java.util.Arrays.toString(Build.SUPPORTED_ABIS));
+        add("nativeLibraryDir=" + getApplicationInfo().nativeLibraryDir);
+        try {
+            String[] files = new File(getApplicationInfo().nativeLibraryDir).list();
+            add("libs: " + (files == null ? "none" : java.util.Arrays.toString(files)));
+        } catch (Throwable ignored) {}
+        previousExit();
+        logcat();
+        flush();
+
+        final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            StringWriter sw = new StringWriter();
+            e.printStackTrace(new PrintWriter(sw));
+            add("== uncaught java exception in " + t.getName() + " ==\n" + sw);
+            flush();
+            if (old != null) old.uncaughtException(t, e);
+        });
+        super.onCreate(savedInstanceState);
+    }
+
+    @Override
+    public void loadLibraries() {
+        for (String lib : getLibraries()) {
+            try {
+                add("loading lib" + lib + ".so");
+                flush();
+                org.libsdl.app.SDL.loadLibrary(lib, this);
+                add("loaded lib" + lib + ".so");
+            } catch (Throwable t) {
+                add("LOAD FAILED lib" + lib + ".so: " + t);
+                flush();
+                throw t;
+            }
+        }
+        flush();
+    }
+}

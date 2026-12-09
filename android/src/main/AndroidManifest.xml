@@ -32,7 +32,7 @@
 
         <!-- SDL3's Java activity loads libSDL3.so and libmain.so and calls SDL_main. -->
         <activity
-            android:name="org.libsdl.app.SDLActivity"
+            android:name="com.rottr.android.RottrActivity"
             android:alwaysRetainTaskState="true"
             android:configChanges="layoutDirection|locale|fontScale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:exported="true"
