@@ -132,6 +132,14 @@ public class RottrActivity extends SDLActivity {
         }
     }
 
+    /** Return to the launcher when Android Back is used. */
+    @Override
+    public void onBackPressed() {
+        startActivity(new android.content.Intent(this, RottrLauncher.class)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        finish();
+    }
+
     /** Keep the game in landscape even if SDL's native orientation hint requests portrait. */
     @Override
     public void setOrientationBis(int width, int height, boolean resizable, String hint) {
