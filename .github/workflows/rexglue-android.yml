@@ -178,7 +178,7 @@ jobs:
             exit 1
           }
           printf '%s\n' "${{ steps.native-cache.outputs.key }}" > "$ROTTR_NATIVE_BUILD/.rottr-native-cache-key"
-          tar -czf "$RUNNER_TEMP/$asset" -C "$ROTTR_NATIVE_BUILD" lib*.so .rottr-native-cache-key
+          (cd "$ROTTR_NATIVE_BUILD" && tar -czf "$RUNNER_TEMP/$asset" lib*.so .rottr-native-cache-key)
           if gh release view "$tag" --repo Rinto02/ROTTR-PPC >/dev/null 2>&1; then
             gh release upload "$tag" "$RUNNER_TEMP/$asset" \
               --repo Rinto02/ROTTR-PPC --clobber
