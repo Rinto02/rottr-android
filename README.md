@@ -1,99 +1,36 @@
 # ROTTR Recompiled
 
-**Project name:** ROTTR Recompiled. This is an Android-native recompilation of *Rise of the Tomb Raider* (2015, `default.xex`, original PE `IntermediateTR2.exe`), targeting **Android arm64**.
+**ROTTR Recompiled** is a native Android arm64 port of *Rise of the Tomb Raider* built with ReXGlue static recompilation and Android Vulkan.
 
-The project name and Android app display name are **ROTTR Recompiled**. Use this exact name in new documentation, user-facing labels, logs, and project references. The original game title, *Rise of the Tomb Raider*, is used only when referring to the game itself. Do not use “Rise Recompiled” as the project name.
+The original game source code is not required. ReXGlue analyzes the supplied XEX and generates C++ translation units; the Android NDK compiles those into native arm64 libraries. ReXGlue supplies the game runtime and Xenos command processor, using Vulkan directly for Android presentation.
 
-This is **not** an emulator and **not** a dynamic binary translator. The goal
-is to *statically recompile* the PowerPC64 (big-endian) Xbox 360 executable
-into arm64 machine code ahead of time, link it against a from-scratch Xbox 360
-OS compatibility layer, and present the game's **Xenos GPU command stream**
-through **ReXGlue's command processor → Vulkan** on the phone. There is no
-host graphics-API translation layer and no CPU/GPU emulator in the runtime.
+The XEX and generated game-derived sources remain private. The public repository contains the Android app, ReXGlue project configuration, Android SDK patches, and build workflow. The user supplies the game ISO on device; game data is never bundled into the APK.
 
-See [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md) for the full plan and
-[analysis/default.report.json](analysis/default.report.json) for the facts
-extracted from the bundled `default.xex`.
+## Four implementation guides — follow in order
 
-## Target facts (from `default.xex`)
+1. [Android build and game artifacts](docs/01-ANDROID-BUILD.md)
+2. [Native Android Vulkan](docs/02-NATIVE-VULKAN.md)
+3. [ReXGlue game boot](docs/03-REXGLUE-BOOT.md)
+4. [First frame through full gameplay](docs/04-GAME-VALIDATION.md)
 
-| Fact | Value |
-|---|---|
-| Format | XEX2, PowerPC **big-endian** |
-| Image base | `0x82000000` |
-| Entry point RVA | `0x82b00790` |
-| Original PE | `IntermediateTR2.exe` |
-| Graphics | guest Xenos command stream; host **Vulkan** |
-| Body | **AES-encrypted** (retail XEX, entropy 7.997) |
-| Imports | `xboxkrnl.exe` (311), `xam.xex` (230): 541 function slots |
-| Game libraries | linked into the guest image, not imported at runtime |
+These four guides are the complete active implementation sequence. Do not use old plans or create a second runtime.
 
-## Pipeline
+## Build
 
-```
-default.xex (retail, encrypted)
-   |  tools/xex_decrypt.py   (needs the title's RC4 key - see docs/MASTER_PLAN.md section 2)
-   v
-decrypted.xex
-   |  rexglue codegen (207 generated C++ translation units)
-   v
-generated C++  --NDK arm64-->  libmain.so (exports SDL_main)
-                                   |
-                     ReXGlue runtime: xboxkrnl / xam / xbdm
-                        Xenos command processor -> Vulkan
-                        SDL3 Android window + audio + input
-                                   |
-                              ROTTR Recompiled APK
-```
+GitHub Actions workflow: [ReXGlue Android APK](.github/workflows/rexglue-android.yml)
 
-The legacy host recompiler under `runtime/src/cpu_ppc64` is kept for tests and
-tools; it is not the Android runtime.
+CI checks out this public project and private `Rinto02/ROTTR-PPC`, stages the generated C++ sources, builds for `arm64-v8a`, verifies the APK, and publishes it to the private repository.
 
-## Build (host analysis)
+Required secret: `ROTTR_PPC_TOKEN`, with Contents read/write access to `Rinto02/ROTTR-PPC`.
 
-```bash
-python3 tools/xex_analyze.py default.xex
-cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Debug
-cmake --build build/host --parallel 2
-ctest --test-dir build/host --output-on-failure
-```
+The APK is experimental. A green CI build proves compilation and packaging only. Vulkan presentation, game boot, first frame, menu operation, and gameplay require device evidence.
 
-## Build (Android APK, via GitHub Actions)
+## Game data
 
-The ReXGlue Android build is in `.github/workflows/rexglue-android.yml`.
-It runs manually from **Actions -> ReXGlue Android APK -> Run workflow** on
-an ARM64 GitHub-hosted runner, using the Android project in this public repo
-and the generated C++/XEX checkout from the private `Rinto02/ROTTR-PPC` repo.
+Place the user's legally obtained game data at `/storage/emulated/0/ROTTR/rottr.iso`, or select another ISO in the launcher. The base game is the first boot target; title updates are deferred until base-game boot is stable.
 
-Before the first run, add a fine-grained personal access token as the public
-repository secret `ROTTR_PPC_TOKEN`. Grant it **Contents: read and write**
-access to `Rinto02/ROTTR-PPC` only. The workflow reads the private generated
-sources and XEX, builds the arm64-v8a libraries and APK, then uploads the APK
-as a prerelease asset in the private repo. The game-derived binary is not
-published as an artifact or release in this public repository.
+## Repository boundaries
 
-The APK is experimental. It packages the ReXGlue runtime and generated game
-code, but device installation, Vulkan presentation and game boot still require
-verification. The app expects the owned game image at
-`/storage/emulated/0/ROTTR/rottr.iso`; no game data is bundled in the APK.
-
-### Termux note (local host build, optional)
-
-On this device the `clang` symlink resolves its install prefix to `/bin`, which
-breaks resource-dir/sysroot detection, and the sdcardfs-backed repo cannot hold
-executable scripts. Build with the wrapper copied into a real exec-capable dir:
-
-```bash
-cp tools/termux-clang.sh ~/clang && cp tools/termux-clang.sh ~/clang++ 
-chmod +x ~/clang ~/clang++
-cmake -S . -B ~/rottr-build/host -DCMAKE_BUILD_TYPE=Debug \
-      -DCMAKE_C_COMPILER=~/clang -DCMAKE_CXX_COMPILER=~/clang++
-cmake --build ~/rottr-build/host --parallel 2
-ctest --test-dir ~/rottr-build/host --output-on-failure
-```
-
-## Legal
-
-No game files, keys, or copyrighted assets are committed. You must supply your
-own `default.xex` and, for a retail XEX, the decryption key. This project only
-contains original code.
+- Public: Android app, ReXGlue Android project, SDK patches, build workflow, and these guides.
+- Private: XEX, generated C++ translation units, and game-derived native build cache.
+- Never commit XEX, ISO, title-update data, keys, generated game code, or game-derived binaries to this public repository.

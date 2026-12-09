@@ -232,10 +232,10 @@ public class RottrLauncher extends Activity {
         l.addView(label("Developed by @rinto02", 13, TEXT, false));
         l.addView(label("Powered by ReXGlue (Xbox 360 static recompilation)", 13, TEXT, false));
         l.addView(section("WHAT THIS PROJECT IS"));
-        l.addView(body("This is a native port, not an emulator. The Xbox 360 executable of the game is "
-                + "translated ahead of time from PowerPC to C++ with ReXGlue, then compiled for Android arm64. "
-                + "At run time, a thin layer provides the console's kernel, audio, input and a Xenos "
-                + "GPU to Vulkan translator."));
+        l.addView(body("ReXGlue statically recompiles the supplied Xbox 360 game executable into C++ "
+                + "ahead of time, then the Android NDK builds native arm64 libraries. "
+                + "The game runs through ReXGlue's runtime and Xenos command processor on the "
+                + "device's native Android Vulkan path."));
         l.addView(section("STATUS"));
         l.addView(body("Experimental. The recompiled game and the Android app are built automatically on "
                 + "GitHub. Booting the game, graphics output and performance are still being worked on, "
