@@ -178,8 +178,9 @@ public class RottrLauncher extends Activity {
         driverSub = (TextView) ((LinearLayout) drv).getChildAt(1);
         l.addView(drv);
         l.addView(choice("Render target path", "rt_path", "fbo",
-                new String[] {"Framebuffer objects (compatible)", "Fragment shader interlock (needs GPU support)"},
-                new String[] {"fbo", "fsi"}));
+                new String[] {"Framebuffer objects (compatible)", "Fragment shader interlock (needs GPU support)",
+                    "Auto (let the engine choose)"},
+                new String[] {"fbo", "fsi", "auto"}));
         l.addView(choice("Resolution", "resolution", "1280x720",
                 new String[] {"960 x 540 (fastest)", "1280 x 720 (default)", "1920 x 1080 (heavy)"},
                 new String[] {"960x540", "1280x720", "1920x1080"}));
@@ -208,6 +209,13 @@ public class RottrLauncher extends Activity {
         l.addView(section("COMPATIBILITY (try if the picture is wrong)"));
         l.addView(toggle("Sparse shared memory", "Off is safer on Adreno; turn on only to compare",
                 "sparse", false));
+        l.addView(choice("Resolve readback", "resolve_readback", "none",
+                new String[] {"None (fast, default)", "Fast", "Some", "Full (slow, most compatible)"},
+                new String[] {"none", "fast", "some", "full"}));
+        l.addView(toggle("Direct host resolve", "Off copies render results through memory (slower)",
+                "direct_resolve", true));
+        l.addView(toggle("Gamma targets as 16-bit", "Turn off to use sRGB targets instead",
+                "gamma_unorm16", true));
         l.addView(toggle("Bypass gamma ramp", "Colour test: turn on if the whole picture is one tint",
                 "bypass_gamma", false));
         l.addView(toggle("Dynamic rendering", "Turn off if the picture is flat or garbled",

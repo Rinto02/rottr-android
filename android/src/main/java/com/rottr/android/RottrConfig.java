@@ -50,7 +50,13 @@ final class RottrConfig {
 
         // Graphics
         put(s, "gpu.driver", q("vulkan"));
-        put(s, "gpu.vulkan.render_target_path", q(p.getString("rt_path", "fbo")));
+        String rt = p.getString("rt_path", "fbo");
+        if (!rt.equals("auto")) put(s, "gpu.vulkan.render_target_path", q(rt));
+        String rr = p.getString("resolve_readback", "none");
+        put(s, "gpu.xenos.readback_resolve", q(rr));
+        put(s, "gpu.vulkan.readback_resolve", String.valueOf(!rr.equals("none")));
+        put(s, "gpu.xenos.direct_host_resolve", String.valueOf(p.getBoolean("direct_resolve", true)));
+        put(s, "gpu.xenos.gamma_render_target_as_unorm16", String.valueOf(p.getBoolean("gamma_unorm16", true)));
         String res = p.getString("resolution", "1280x720");
         String[] wh = res.split("x");
         if (wh.length == 2) {

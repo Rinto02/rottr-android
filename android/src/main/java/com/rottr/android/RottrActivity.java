@@ -218,11 +218,7 @@ public class RottrActivity extends SDLActivity {
                         new android.view.ViewGroup.LayoutParams(-1, -1));
             }
             final HudView hud = new HudView(this);
-            android.widget.FrameLayout.LayoutParams hp = new android.widget.FrameLayout.LayoutParams(-2, -2);
-            hp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
-            hp.leftMargin = 24;
-            hp.topMargin = 24;
-            addContentView(hud, hp);
+            addContentView(hud, new android.view.ViewGroup.LayoutParams(-2, -2));
             hud.setVisibility(p.getBoolean("hud", false) ? android.view.View.VISIBLE : android.view.View.GONE);
             TouchControls.onHud = () -> hud.setVisibility(
                     hud.getVisibility() == android.view.View.VISIBLE ? android.view.View.GONE

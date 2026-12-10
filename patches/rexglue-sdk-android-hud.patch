@@ -1,6 +1,17 @@
 --- a/src/ui/overlay/debug_overlay.cpp
 +++ b/src/ui/overlay/debug_overlay.cpp
-@@ -27,71 +27,18 @@
+@@ -1,8 +1,10 @@
+ #include "ui/overlay/debug_overlay.h"
+ #include "ui/overlay/overlay_context.h"
++#include <chrono>
+ #include <rex/version.h>
+ #include <imgui.h>
+ 
++#include <rex/logging/log_category.h>
+ #include <rex/ui/style.h>
+ #ifdef REXGLUE_ENABLE_PERF_COUNTERS
+ #include <rex/platform/perf.h>
+@@ -27,71 +29,38 @@
  
  DebugOverlayDialog::~DebugOverlayDialog() {}
  
@@ -60,7 +71,7 @@
 -    ImGui::Text("TexCache: %" PRId64 "/%" PRId64 "  PipeCache: %" PRId64 "/%" PRId64, tex_h,
 -                tex_h + tex_m, pip_h, pip_h + pip_m);
 -#endif
--  }
+   }
 -  ImGui::End();
 -
 -  auto text_size = ImGui::CalcTextSize(rex::GetBuildStamp());
@@ -75,9 +86,28 @@
 -                       ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
 -                       ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize)) {
 -    ImGui::TextUnformatted(rex::GetBuildStamp());
++#ifdef REXGLUE_ENABLE_PERF_COUNTERS
++  // Once a second: what the GPU is really being asked to do (draws, texture and pipeline cache).
++  {
++    static i64 last_log_ms = 0;
++    const i64 now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
++                           std::chrono::steady_clock::now().time_since_epoch())
++                           .count();
++    if (now_ms - last_log_ms >= 1000) {
++      last_log_ms = now_ms;
++      REXUI_INFO(
++          "gpu stats: guest_fps={:.1f} draws={} verts={} stalls={} tex_hit={} tex_miss={} "
++          "pipe_hit={} pipe_miss={} frame_us={}",
++          static_cast<double>(rex_android_guest_fps), Snapshot("draw_calls"),
++          Snapshot("vertices_processed"), Snapshot("command_buffer_stalls"),
++          Snapshot("texture_cache_hits"), Snapshot("texture_cache_misses"),
++          Snapshot("pipeline_cache_hits"), Snapshot("pipeline_cache_misses"),
++          rex::platform::GetSnapshotCounter(rex::platform::CounterID::kFrameTimeUs));
++    }
    }
 -  ImGui::End();
 -  ImGui::PopStyleColor();
++#endif
    return true;
  }
  
