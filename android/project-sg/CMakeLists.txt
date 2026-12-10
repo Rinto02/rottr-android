@@ -32,6 +32,14 @@ set(SDL_HIDAPI_LIBUSB OFF CACHE BOOL "Disable optional libusb HID backend" FORCE
 
 if(ANDROID)
   add_compile_options(-march=armv8.2-a)
+  # Clang records header mtimes in each PCH by default. CI checkouts are
+  # fresh every run, so the PCH bytes differ every run and ccache misses
+  # every PCH-using TU (runs #3/#4: ~30% hits, cache growing each run).
+  # -fno-pch-timestamp makes PCHs reproducible so ccache can hit; it must
+  # be set before add_subdirectory() so the SDK targets inherit it too.
+  add_compile_options(
+    "$<$<COMPILE_LANGUAGE:CXX>:-Xclang>"
+    "$<$<COMPILE_LANGUAGE:CXX>:-fno-pch-timestamp>")
   set(REXGLUE_ARM64_MARCH armv8.2-a)
   add_compile_definitions(REXGLUE_ENABLE_PERF_COUNTERS REX_PHYSICAL_HEAP_4K_PAGES=1)
 endif()
