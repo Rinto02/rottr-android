@@ -38,7 +38,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Rinto02/ROTTR-PPC
-          ref: main
+          ref: shiftglue-codegen
           token: ${{ secrets.ROTTR_PPC_TOKEN }}
           path: private-source
           persist-credentials: true
@@ -58,7 +58,17 @@ jobs:
           path: |
             sg-build
             sg/out
-          key: sg-gen-${{ inputs.sdk_ref || 'e9dcdc1b5ef2866960b76e4fda5d1387f6ad00a4' }}
+          key: sg-gen-tu-${{ inputs.sdk_ref || 'e9dcdc1b5ef2866960b76e4fda5d1387f6ad00a4' }}
+
+      - name: Patch codegen to mount the title update (update:\\default.xexp)
+        run: |
+          set -euo pipefail
+          f=sg/src/codegen/project_recompiler.cpp
+          if ! grep -q REX_CODEGEN_UPDATE_ROOT "$f"; then
+            sed -i 's|std::make_unique<Runtime>(gameRoot.string());|std::make_unique<Runtime>(gameRoot.string(), fs::path{}, fs::path(std::getenv("REX_CODEGEN_UPDATE_ROOT") ? std::getenv("REX_CODEGEN_UPDATE_ROOT") : ""));|' "$f"
+            sed -i '0,/#include/s|#include|#include <cstdlib>\n#include|' "$f"
+          fi
+          grep -n REX_CODEGEN_UPDATE_ROOT "$f"
 
       - name: Build the rexglue generator
         run: |
@@ -75,12 +85,12 @@ jobs:
         run: |
           set -euo pipefail
           exe="$(find sg -name rexglue -type f -perm -u+x | head -1)"; test -n "$exe"
-          rm -rf private-source/rottr-sg; ls -la shiftglue; cat shiftglue/rottr-sg.toml
-          "$exe" --log-level info --log-file codegen.log codegen "$PWD/shiftglue/rottr-sg.toml" || rc=$?
+          rm -rf private-source/rottr-sg; mkdir -p private-source/update; cp private-source/default.xexp private-source/update/default.xexp; ls -la shiftglue; cat shiftglue/rottr-sg.toml
+          REX_CODEGEN_UPDATE_ROOT="$PWD/private-source/update" "$exe" --log-level info --log-file codegen.log codegen "$PWD/shiftglue/rottr-sg.toml" || rc=$?
           echo "codegen exit: ${rc:-0}"
           tail -60 codegen.log || true
           test "${rc:-0}" = 0
-          ls private-source/rottr-sg/generated/decrypted_default | wc -l
+          ls private-source/rottr-sg/generated/default | wc -l
           du -sh private-source/rottr-sg
 
       - name: Commit generated code to the private repo (branch shiftglue-codegen)

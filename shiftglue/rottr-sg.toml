@@ -7,6 +7,6 @@ sdk_version = "0.10.0"
 game_root = "../private-source"
 
 [entrypoint]
-file_path = "../private-source/decrypted_default.xex"
-out_directory_path = "../private-source/rottr-sg/generated/decrypted_default"
+file_path = "../private-source/default.xex"
+out_directory_path = "../private-source/rottr-sg/generated/default"
 includes = ["analysis/rottr.toml"]
