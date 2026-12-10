@@ -218,6 +218,8 @@ public class RottrLauncher extends Activity {
         l.addView(section("CONTROLS & AUDIO"));
         l.addView(toggle("On-screen controls", "Touch gamepad (digital sticks). Off if you use a controller",
                 "touch", true));
+        l.addView(row("Customize on-screen controls", "Move buttons, change size and opacity",
+                v -> startActivity(new Intent(this, ControlsEditorActivity.class))));
         l.addView(toggle("Sound", "Game audio", "sound", true));
 
         l.addView(section("DIAGNOSTICS"));

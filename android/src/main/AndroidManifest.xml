@@ -35,6 +35,11 @@
 
         <!-- SDL3's Java activity loads libSDL3.so and libmain.so and calls SDL_main. -->
         <activity
+            android:name=".ControlsEditorActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+        <activity
             android:name="com.rottr.android.RottrLauncher"
             android:exported="true"
             android:label="ROTTR Recompiled"

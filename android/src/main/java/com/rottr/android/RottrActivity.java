@@ -153,8 +153,17 @@ public class RottrActivity extends SDLActivity {
         }
     }
 
+    private long lastBackMs;
+
     @Override
     public void onBackPressed() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastBackMs > 2000) {
+            lastBackMs = now;
+            android.widget.Toast.makeText(this, "Press back again to exit the game",
+                    android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
         startActivity(new android.content.Intent(this, RottrLauncher.class)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
         finish();

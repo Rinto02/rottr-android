@@ -33,6 +33,8 @@ final class TouchControls extends View {
         final RectF r = new RectF();
         final boolean round;
         boolean down;
+        float cx, cy;  // centre in pixels
+        float bw, bh;  // unscaled size in pixels
 
         Btn(String label, int key, boolean round) {
             this.label = label;
@@ -53,7 +55,16 @@ final class TouchControls extends View {
         new Btn("START", KeyEvent.KEYCODE_ENTER, false),
         new Btn("BACK", KeyEvent.KEYCODE_TAB, false),
         new Btn("HUD", KeyEvent.KEYCODE_F3, false),
+        new Btn("L3", KeyEvent.KEYCODE_F, true),
+        new Btn("R3", KeyEvent.KEYCODE_K, true),
     };
+
+    private final boolean edit;
+    private final android.content.SharedPreferences prefs;
+    private float scale = 1f;
+    private float alpha = 1f;
+    private int dragging = NONE;
+    private int lastW, lastH;
 
     private final int[] stickKeys = {
         KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_D};
@@ -73,10 +84,18 @@ final class TouchControls extends View {
     private float lookBaseX, lookBaseY, lookX, lookY;
     private boolean stickActive, lookActive;
     private final float dead;
-    private final float stickRadius;
+    private float stickRadius;
 
     TouchControls(Context c) {
+        this(c, false);
+    }
+
+    TouchControls(Context c, boolean edit) {
         super(c);
+        this.edit = edit;
+        this.prefs = RottrConfig.prefs(c);
+        scale = prefs.getInt("ctl_scale", 100) / 100f;
+        alpha = prefs.getInt("ctl_alpha", 100) / 100f;
         float d = c.getResources().getDisplayMetrics().density;
         dead = 14 * d;
         stickRadius = 56 * d;
@@ -90,27 +109,71 @@ final class TouchControls extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
+        lastW = w;
+        lastH = h;
+        layoutButtons();
+    }
+
+    /** Re-reads size/opacity and positions every button (defaults unless the user moved it). */
+    void reload() {
+        scale = prefs.getInt("ctl_scale", 100) / 100f;
+        alpha = prefs.getInt("ctl_alpha", 100) / 100f;
+        layoutButtons();
+        invalidate();
+    }
+
+    /** Forget saved positions, size and opacity. */
+    void resetLayout() {
+        android.content.SharedPreferences.Editor ed = prefs.edit();
+        for (Btn b : btns) ed.remove("ctl_" + b.label + "_x").remove("ctl_" + b.label + "_y");
+        ed.putInt("ctl_scale", 100).putInt("ctl_alpha", 100).commit();
+        reload();
+    }
+
+    private void put(Btn b, float cx, float cy, float bw, float bh) {
+        b.bw = bw;
+        b.bh = bh;
+        b.cx = cx;
+        b.cy = cy;
+    }
+
+    private void layoutButtons() {
+        int w = lastW, h = lastH;
+        if (w == 0 || h == 0) return;
         float u = h;
         float rr = u * 0.075f;
         float d = u * 0.125f;
         float cx = w - u * 0.30f;
         float cy = u * 0.66f;
-        circle(btns[0], cx, cy + d, rr);
-        circle(btns[1], cx + d, cy, rr);
-        circle(btns[2], cx - d, cy, rr);
-        circle(btns[3], cx, cy - d, rr);
+        put(btns[0], cx, cy + d, rr * 2, rr * 2);
+        put(btns[1], cx + d, cy, rr * 2, rr * 2);
+        put(btns[2], cx - d, cy, rr * 2, rr * 2);
+        put(btns[3], cx, cy - d, rr * 2, rr * 2);
         float sw = w * 0.11f;
         float sh = u * 0.10f;
         float m = w * 0.03f;
-        btns[4].r.set(m, u * 0.06f, m + sw, u * 0.06f + sh);
-        btns[5].r.set(m, u * 0.19f, m + sw, u * 0.19f + sh);
-        btns[6].r.set(w - m - sw, u * 0.06f, w - m, u * 0.06f + sh);
-        btns[7].r.set(w - m - sw, u * 0.19f, w - m, u * 0.19f + sh);
+        put(btns[4], m + sw / 2, u * 0.06f + sh / 2, sw, sh);
+        put(btns[5], m + sw / 2, u * 0.19f + sh / 2, sw, sh);
+        put(btns[6], w - m - sw / 2, u * 0.06f + sh / 2, sw, sh);
+        put(btns[7], w - m - sw / 2, u * 0.19f + sh / 2, sw, sh);
         float cw = w * 0.08f;
-        btns[9].r.set(w * 0.5f - cw * 1.6f, u * 0.04f, w * 0.5f - cw * 0.6f, u * 0.04f + sh * 0.9f);
-        btns[10].r.set(w * 0.5f - cw * 0.5f, u * 0.04f, w * 0.5f + cw * 0.5f, u * 0.04f + sh * 0.9f);
-        btns[8].r.set(w * 0.5f + cw * 0.6f, u * 0.04f, w * 0.5f + cw * 1.6f, u * 0.04f + sh * 0.9f);
-        text.setTextSize(u * 0.045f);
+        put(btns[9], w * 0.5f - cw * 1.1f, u * 0.04f + sh * 0.45f, cw, sh * 0.9f);
+        put(btns[10], w * 0.5f, u * 0.04f + sh * 0.45f, cw, sh * 0.9f);
+        put(btns[8], w * 0.5f + cw * 1.1f, u * 0.04f + sh * 0.45f, cw, sh * 0.9f);
+        // L3 / R3 sit under the shoulder buttons.
+        put(btns[11], m + sw / 2, u * 0.34f, rr * 1.6f, rr * 1.6f);
+        put(btns[12], w - m - sw / 2, u * 0.34f, rr * 1.6f, rr * 1.6f);
+        for (Btn b : btns) {
+            float px = prefs.getFloat("ctl_" + b.label + "_x", -1f);
+            float py = prefs.getFloat("ctl_" + b.label + "_y", -1f);
+            if (px >= 0 && py >= 0) {
+                b.cx = px * w;
+                b.cy = py * h;
+            }
+            float hw = b.bw * scale / 2, hh = b.bh * scale / 2;
+            b.r.set(b.cx - hw, b.cy - hh, b.cx + hw, b.cy + hh);
+        }
+        stickRadius = 56 * getResources().getDisplayMetrics().density * scale;
     }
 
     private static void circle(Btn b, float cx, float cy, float r) {
@@ -158,6 +221,7 @@ final class TouchControls extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (edit) return editTouch(e);
         int a = e.getActionMasked();
         int idx = e.getActionIndex();
         switch (a) {
@@ -225,6 +289,37 @@ final class TouchControls extends View {
         return true;
     }
 
+    private boolean editTouch(MotionEvent e) {
+        float x = e.getX(), y = e.getY();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                dragging = hit(x, y);
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (dragging != NONE) {
+                    Btn b = btns[dragging];
+                    b.cx = Math.max(0, Math.min(getWidth(), x));
+                    b.cy = Math.max(0, Math.min(getHeight(), y));
+                    float hw = b.bw * scale / 2, hh = b.bh * scale / 2;
+                    b.r.set(b.cx - hw, b.cy - hh, b.cx + hw, b.cy + hh);
+                }
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (dragging != NONE && getWidth() > 0 && getHeight() > 0) {
+                    Btn b = btns[dragging];
+                    prefs.edit().putFloat("ctl_" + b.label + "_x", b.cx / getWidth())
+                            .putFloat("ctl_" + b.label + "_y", b.cy / getHeight()).commit();
+                }
+                dragging = NONE;
+                break;
+            default:
+                break;
+        }
+        invalidate();
+        return true;
+    }
+
     private void release(int role) {
         if (role == STICK) {
             stickActive = false;
@@ -252,7 +347,9 @@ final class TouchControls extends View {
     @Override
     protected void onDraw(Canvas c) {
         float h = getHeight();
+        int layer = c.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (alpha * 255));
         // Stick (left) and look pad (right): hints when idle, live when touched.
+        if (edit) { stickActive = false; lookActive = false; }
         float sx = stickActive ? stickBaseX : h * 0.30f;
         float sy = stickActive ? stickBaseY : h * 0.68f;
         ring(c, sx, sy, stickRadius, stickActive ? 0x44FFFFFF : 0x22FFFFFF);
@@ -273,10 +370,15 @@ final class TouchControls extends View {
                 c.drawRoundRect(b.r, rad, rad, fill);
                 c.drawRoundRect(b.r, rad, rad, line);
             }
-            text.setTextSize(b.round ? h * 0.05f : h * 0.034f);
+            text.setTextSize((b.round ? h * 0.05f : h * 0.034f) * scale * (b.bw < h * 0.13f ? 0.8f : 1f));
             float ty = b.r.centerY() - (text.descent() + text.ascent()) / 2f;
             c.drawText(b.label, b.r.centerX(), ty, text);
+            if (edit && dragging >= 0 && btns[dragging] == b) {
+                line.setColor(0xFFFFD54F);
+                c.drawRect(b.r, line);
+            }
         }
+        c.restoreToCount(layer);
     }
 
     private void ring(Canvas c, float x, float y, float r, int color) {
