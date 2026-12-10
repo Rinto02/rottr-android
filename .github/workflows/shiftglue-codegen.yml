@@ -1,0 +1,94 @@
+name: ShiftGlue codegen
+
+# Builds the ShiftGlue code generator and re-translates the private XEX with it.
+# Output is committed ONLY to the private repo (branch shiftglue-codegen), never to this public one.
+on:
+  workflow_dispatch:
+    inputs:
+      sdk_ref:
+        description: "shiftglue-sdk commit"
+        default: "e9dcdc1b5ef2866960b76e4fda5d1387f6ad00a4"
+
+permissions:
+  contents: read
+  packages: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  codegen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    container:
+      image: ghcr.io/rinto02/rottr-android-builder:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout private repo
+        uses: actions/checkout@v4
+        with:
+          repository: Rinto02/ROTTR-PPC
+          ref: main
+          token: ${{ secrets.ROTTR_PPC_TOKEN }}
+          path: private-source
+          persist-credentials: true
+
+      - name: Fetch ShiftGlue SDK with submodules
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none https://github.com/i2kiselev/shiftglue-sdk sg
+          git -C sg checkout "${{ inputs.sdk_ref }}"
+          git -C sg submodule update --init --recursive --depth 1 --jobs 8 || \
+            git -C sg submodule update --init --recursive --jobs 8
+          git -C sg log -1 --format='SDK %H'
+
+      - name: Build the rexglue generator
+        run: |
+          set -euo pipefail
+          cmake -S sg -B sg-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang-20 -DCMAKE_CXX_COMPILER=clang++-20 \
+            -DCMAKE_C_FLAGS=-march=x86-64-v2 -DCMAKE_CXX_FLAGS=-march=x86-64-v2 \
+            -DCMAKE_CXX_STANDARD=23 -DREXGLUE_ENABLE_TRACY=OFF -DREXGLUE_BUILD_TESTS=OFF \
+            -DSDL_HIDAPI_LIBUSB=OFF 2>&1 | tee configure.log | tail -40
+          cmake --build sg-build --target rexglue -j"$(nproc)" 2>&1 | tee build.log | tail -40
+          find sg-build -name rexglue -type f -perm -u+x | head -3
+
+      - name: Run codegen on the private XEX
+        run: |
+          set -euo pipefail
+          exe="$(find sg-build -name rexglue -type f -perm -u+x | head -1)"
+          rm -rf private-source/rottr-sg
+          "$exe" --log-level info --log-file codegen.log codegen shiftglue/rottr_manifest.toml || rc=$?
+          echo "codegen exit: ${rc:-0}"
+          tail -60 codegen.log || true
+          test "${rc:-0}" = 0
+          ls private-source/rottr-sg/generated/decrypted_default | head
+          du -sh private-source/rottr-sg
+
+      - name: Commit generated code to the private repo (branch shiftglue-codegen)
+        working-directory: private-source
+        run: |
+          set -euo pipefail
+          git config user.name  "rottr-ci"
+          git config user.email "rottr-ci@users.noreply.github.com"
+          git checkout -B shiftglue-codegen
+          git add rottr-sg
+          git commit -m "ShiftGlue codegen output ($(git -C ../sg rev-parse --short HEAD))"
+          git push -f origin shiftglue-codegen
+
+      - name: Upload logs (no game code)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shiftglue-codegen-logs
+          path: |
+            configure.log
+            build.log
+            codegen.log
