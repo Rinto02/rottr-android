@@ -3,6 +3,9 @@ name: ShiftGlue codegen
 # Builds the ShiftGlue code generator and re-translates the private XEX with it.
 # Output is committed ONLY to the private repo (branch shiftglue-codegen), never to this public one.
 on:
+  push:
+    branches: [ shiftglue ]
+    paths: [ 'shiftglue/**', '.github/workflows/shiftglue-codegen.yml' ]
   workflow_dispatch:
     inputs:
       sdk_ref:
@@ -44,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           git clone --filter=blob:none https://github.com/i2kiselev/shiftglue-sdk sg
-          git -C sg checkout "${{ inputs.sdk_ref }}"
+          git -C sg checkout "${{ inputs.sdk_ref || 'e9dcdc1b5ef2866960b76e4fda5d1387f6ad00a4' }}"
           git -C sg submodule update --init --recursive --depth 1 --jobs 8 || \
             git -C sg submodule update --init --recursive --jobs 8
           git -C sg log -1 --format='SDK %H'
