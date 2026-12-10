@@ -1,0 +1,4 @@
+# Code without PDATA that codegen must translate as a function.
+[functions]
+# Tail-called from 0x82C22B14; ends with blr at 0x82C212AC (0x70 bytes).
+0x82C21240 = { size = 0x70 }

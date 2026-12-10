@@ -9,4 +9,4 @@ game_root = "../private-source"
 [entrypoint]
 file_path = "../private-source/decrypted_default.xex"
 out_directory_path = "../private-source/rottr-sg/generated/decrypted_default"
-includes = []
+includes = ["analysis/rottr.toml"]
