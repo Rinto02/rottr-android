@@ -147,8 +147,14 @@ final class RottrConfig {
         s.append("host_present_fps_limit = ").append(frameLimit).append('\n');
         s.append("swap_post_effect = ").append(q(p.getString("aa", "none"))).append('\n');
         s.append("anisotropic_override = ").append(p.getString("aniso", "3")).append('\n');
+        // FM4 defaults async compilation off: a draw whose pipeline is still
+        // compiling is dropped, and with vulkan_async_skip_incomplete_frames
+        // the whole frame is never presented (device run 6: audio + menu,
+        // black screen, 0 presented FPS). Default off here too.
         s.append("async_shader_compilation = ")
-                .append(p.getBoolean("async_shaders", true)).append('\n');
+                .append(p.getBoolean("async_shaders", false)).append('\n');
+        s.append("vulkan_async_skip_incomplete_frames = false\n");
+        s.append("fh1_async_specialized_passes = false\n");
         s.append("occlusion_query_enable = ").append(p.getBoolean("occlusion", true)).append('\n');
         if (p.getBoolean("skip_readback", false)) {
             s.append("readback_memexport = false\n");
