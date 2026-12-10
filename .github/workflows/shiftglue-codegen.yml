@@ -67,8 +67,8 @@ jobs:
         run: |
           set -euo pipefail
           exe="$(find sg -name rexglue -type f -perm -u+x | head -1)"; test -n "$exe"
-          rm -rf private-source/rottr-sg
-          "$exe" --log-level info --log-file codegen.log codegen shiftglue/rottr_manifest.toml || rc=$?
+          rm -rf private-source/rottr-sg; ls -la shiftglue; cat shiftglue/rottr_manifest.toml
+          "$exe" --log-level info --log-file codegen.log codegen "$PWD/shiftglue/rottr_manifest.toml" || rc=$?
           echo "codegen exit: ${rc:-0}"
           tail -60 codegen.log || true
           test "${rc:-0}" = 0
