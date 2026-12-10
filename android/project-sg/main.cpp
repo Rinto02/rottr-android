@@ -130,6 +130,44 @@ void LogConfigFile(const std::filesystem::path& file) {
   }
 }
 
+
+// Step 9 (prebuilt shader cache) plumbing: the SDK records shareable
+// shader storage under cache/shaders (53510823.*.xpso / .xsh plus the
+// Vulkan pipeline cache). Mirror it to /storage/emulated/0/ROTTR/
+// shader-cache at startup, newest file wins each way, so a cache recorded
+// by playing can be collected, bundled into the APK later, and restored
+// after reinstall. Runs before SDK graphics init reads the storage.
+void SyncShaderCache(const std::filesystem::path& cache_root) {
+  const std::filesystem::path internal = cache_root / "shaders";
+  const std::filesystem::path shared =
+      std::filesystem::path(kGameFolder) / "shader-cache";
+  std::error_code ec;
+  std::filesystem::create_directories(internal, ec);
+  std::filesystem::create_directories(shared, ec);
+  auto sync_dir = [](const std::filesystem::path& from,
+                     const std::filesystem::path& to) {
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(from, ec)) {
+      if (!entry.is_regular_file(ec)) {
+        continue;
+      }
+      const std::filesystem::path dst = to / entry.path().filename();
+      const auto src_time = entry.last_write_time(ec);
+      if (ec) {
+        continue;
+      }
+      if (!std::filesystem::exists(dst, ec) ||
+          src_time > std::filesystem::last_write_time(dst, ec)) {
+        std::filesystem::copy_file(
+            entry.path(), dst,
+            std::filesystem::copy_options::overwrite_existing, ec);
+      }
+    }
+  };
+  sync_dir(shared, internal);
+  sync_dir(internal, shared);
+}
+
 }  // namespace
 
 class RottrApp final : public rex::ReXApp {
@@ -168,6 +206,7 @@ class RottrApp final : public rex::ReXApp {
     std::filesystem::create_directories(paths.user_data_root, ec);
     std::filesystem::create_directories(paths.cache_root, ec);
     std::filesystem::create_directories(paths.metadata_root, ec);
+    SyncShaderCache(paths.cache_root);
 #else
     (void)paths;
 #endif
