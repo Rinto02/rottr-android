@@ -1,0 +1,866 @@
+diff --git a/.github/workflows/shiftglue-android.yml b/.github/workflows/shiftglue-android.yml
+new file mode 100644
+index 0000000..60e7b23
+--- /dev/null
++++ b/.github/workflows/shiftglue-android.yml
+@@ -0,0 +1,179 @@
++name: ShiftGlue Android APK
++
++# Builds the ShiftGlue APK (com.rottr.android.sg, 0.4-sg) from the private
++# ShiftGlue-generated sources. The APK contains game-derived native code, so
++# it is published ONLY to the private ROTTR-PPC repo, never as a public
++# artifact. A green run proves compilation and packaging only; boot/render
++# require device evidence (docs/03-SHIFTGLUE-MIGRATION.md step 8).
++on:
++  push:
++    branches: [ shiftglue ]
++    paths:
++      - 'android/project-sg/**'
++      - 'android/build-apk-sg.sh'
++      - 'android/src/**'
++      - '.github/workflows/shiftglue-android.yml'
++  workflow_dispatch:
++    inputs:
++      sdk_ref:
++        description: "shiftglue-sdk commit"
++        default: "e9dcdc1b5ef2866960b76e4fda5d1387f6ad00a4"
++
++permissions:
++  contents: read
++  packages: read
++
++concurrency:
++  group: rottr-shiftglue-apk
++  cancel-in-progress: false
++
++defaults:
++  run:
++    shell: bash
++
++jobs:
++  build:
++    runs-on: ubuntu-24.04
++    timeout-minutes: 360
++    container:
++      image: ghcr.io/rinto02/rottr-android-builder:latest
++      credentials:
++        username: ${{ github.actor }}
++        password: ${{ secrets.GITHUB_TOKEN }}
++    env:
++      ANDROID_HOME: /opt/android-sdk
++      ANDROID_SDK_ROOT: /opt/android-sdk
++      NDK_ROOT: /opt/android-ndk-r29
++      ANDROID_NDK_HOME: /opt/android-ndk-r29
++      ANDROID_NDK_ROOT: /opt/android-ndk-r29
++      CCACHE_DIR: ${{ github.workspace }}/.ccache-sg
++      CCACHE_COMPILERCHECK: content
++      CCACHE_BASEDIR: ${{ github.workspace }}
++      CCACHE_MAXSIZE: 5G
++      CCACHE_COMPRESS: "1"
++      CCACHE_COMPRESSLEVEL: "3"
++      CCACHE_SLOPPINESS: include_file_mtime,include_file_ctime,time_macros,pch_defines
++      SG_SDK_REF: ${{ inputs.sdk_ref || 'e9dcdc1b5ef2866960b76e4fda5d1387f6ad00a4' }}
++    steps:
++      - name: Checkout public Android project
++        uses: actions/checkout@v4
++        with:
++          persist-credentials: false
++
++      - name: Check private repository credential
++        env:
++          ROTTR_PPC_TOKEN: ${{ secrets.ROTTR_PPC_TOKEN }}
++        run: |
++          test -n "$ROTTR_PPC_TOKEN" || {
++            echo "::error::Create repository secret ROTTR_PPC_TOKEN with Contents read/write access to Rinto02/ROTTR-PPC"
++            exit 1
++          }
++
++      - name: Checkout private ShiftGlue-generated sources
++        uses: actions/checkout@v4
++        with:
++          repository: Rinto02/ROTTR-PPC
++          ref: shiftglue-codegen
++          token: ${{ secrets.ROTTR_PPC_TOKEN }}
++          path: private-source
++          persist-credentials: false
++
++      - name: Fetch ShiftGlue SDK with submodules
++        run: |
++          set -euo pipefail
++          git clone --filter=blob:none https://github.com/i2kiselev/shiftglue-sdk sg
++          git -C sg checkout "$SG_SDK_REF"
++          git -C sg submodule update --init --recursive --depth 1 --jobs 8 || \
++            git -C sg submodule update --init --recursive --jobs 8
++          git -C sg log -1 --format='SDK %H'
++
++      - name: Restore Android compiler cache
++        id: ccache-restore
++        uses: actions/cache/restore@v4
++        with:
++          path: .ccache-sg
++          key: android-sg-ccache-v1-${{ runner.os }}-${{ github.run_id }}
++          restore-keys: |
++            android-sg-ccache-v1-${{ runner.os }}-
++
++      - name: Verify container toolchain
++        run: |
++          clang-20 --version
++          cmake --version
++          ninja --version
++          test -x "$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"
++          test -x "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
++          test -d sg/thirdparty/sdl3/android-project/app/src/main/java
++
++      - name: Stage private generated sources into project-sg
++        run: |
++          set -euo pipefail
++          test -f private-source/rottr-sg/generated/default/sources.cmake
++          test -f private-source/rottr-sg/generated/default/rottr_init.h
++          mkdir -p android/project-sg/generated
++          rm -rf android/project-sg/generated/default
++          cp -a private-source/rottr-sg/generated/default android/project-sg/generated/
++          ls android/project-sg/generated/default | wc -l
++
++      - name: Configure ShiftGlue Android build
++        run: |
++          set -euo pipefail
++          cmake -S android/project-sg -B android/project-sg/out/build/android-arm64 \
++            -G Ninja \
++            -DCMAKE_TOOLCHAIN_FILE="$NDK_ROOT/build/cmake/android.toolchain.cmake" \
++            -DCMAKE_BUILD_TYPE=Release \
++            -DANDROID_ABI=arm64-v8a \
++            -DANDROID_PLATFORM=android-33 \
++            -DANDROID_STL=c++_shared \
++            -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384" \
++            -DREXSDK_DIR="$GITHUB_WORKSPACE/sg" \
++            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
++            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
++
++      - name: Build ShiftGlue runtime, recompiled game and APK libraries
++        run: |
++          ccache --zero-stats || true
++          cmake --build android/project-sg/out/build/android-arm64 \
++            --target rottr_sg_host -j"$(nproc)"
++          ccache --show-stats || true
++          find android/project-sg/out/build/android-arm64 -name 'lib*.so' | sort
++
++      - name: Save Android compiler cache
++        if: always() && steps.ccache-restore.outcome == 'success'
++        uses: actions/cache/save@v4
++        with:
++          path: .ccache-sg
++          key: android-sg-ccache-v1-${{ runner.os }}-${{ github.run_id }}
++
++      - name: Package ShiftGlue APK
++        env:
++          ROTTR_SG_NATIVE_BUILD: ${{ github.workspace }}/android/project-sg/out/build/android-arm64
++          SDL_JAVA_DIR: ${{ github.workspace }}/sg/thirdparty/sdl3/android-project/app/src/main/java
++        run: bash android/build-apk-sg.sh
++
++      - name: Verify APK contents and signature
++        run: |
++          APK=android/build-sg/rottr-sg-debug.apk
++          test -s "$APK"
++          "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
++          "$ANDROID_SDK_ROOT/build-tools/36.0.0/zipalign" -c -v 4 "$APK"
++          unzip -l "$APK" | grep 'lib/arm64-v8a/libmain.so'
++          unzip -l "$APK" | grep 'lib/arm64-v8a/librexruntime.so'
++          unzip -l "$APK" | grep 'lib/arm64-v8a/librexgpu-fh1.so'
++          ls -lh "$APK"
++
++      - name: Publish APK to private ROTTR-PPC release
++        env:
++          GH_TOKEN: ${{ secrets.ROTTR_PPC_TOKEN }}
++        run: |
++          test -n "$GH_TOKEN" || {
++            echo "::error::Add ROTTR_PPC_TOKEN with Contents read/write access to Rinto02/ROTTR-PPC"
++            exit 1
++          }
++          tag="android-sg-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
++          gh release create "$tag" android/build-sg/rottr-sg-debug.apk \
++            --repo Rinto02/ROTTR-PPC \
++            --prerelease \
++            --title "ROTTR ShiftGlue Android debug APK (run ${GITHUB_RUN_NUMBER})" \
++            --notes "Automated arm64-v8a ShiftGlue debug APK (com.rottr.android.sg 0.4-sg) from Rinto02/rottr-android commit ${GITHUB_SHA}. Experimental: device install, Vulkan presentation and game boot are not verified. Game data: extracted folder containing default.xex in /storage/emulated/0/ROTTR."
++          gh release view "$tag" --repo Rinto02/ROTTR-PPC
+diff --git a/.gitignore b/.gitignore
+index 8aab44f..6960d5b 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,5 +1,6 @@
+ # Build / game artifacts
+ build/
++android/build-sg/
+ /build-android/
+ /build-android2/
+ /android/.cxx/
+diff --git a/android/build-apk-sg.sh b/android/build-apk-sg.sh
+new file mode 100644
+index 0000000..7841805
+--- /dev/null
++++ b/android/build-apk-sg.sh
+@@ -0,0 +1,130 @@
++#!/usr/bin/env bash
++# Builds android/build-sg/rottr-sg-debug.apk (ShiftGlue, applicationId
++# com.rottr.android.sg, version 0.4-sg) so it installs beside the ReXGlue APK.
++# Native libraries come from the project-sg CMake build; SDL's Java sources
++# come from the pinned ShiftGlue SDK's SDL3 tree (SDL_JAVA_DIR) so the glue
++# matches the native SDL, as in FM4's packaging. No game data in the APK.
++set -euo pipefail
++
++here=$(cd "$(dirname "$0")" && pwd)
++native=${ROTTR_SG_NATIVE_BUILD:-$here/project-sg/out/build/android-arm64}
++sdk=${ANDROID_SDK_ROOT:-/opt/android-sdk}
++ndk=${NDK_ROOT:-/opt/android-ndk-r29}
++bt=$sdk/build-tools/36.0.0
++min_sdk=33
++target_sdk=36
++platform=$(ls -d "$sdk"/platforms/android-* 2>/dev/null | sort -V | tail -n 1)
++jar=$platform/android.jar
++compile_sdk=$(basename "$platform" | sed 's/^android-//; s/\..*$//')
++out=$here/build-sg
++apk=$out/rottr-sg-debug.apk
++aapt2=${AAPT2:-$(command -v aapt2 || echo "$bt/aapt2")}
++zipalign=${ZIPALIGN:-$(command -v zipalign || echo "$bt/zipalign")}
++
++for tool in "$aapt2" "$bt/d8" "$zipalign" "$bt/apksigner" "$jar"; do
++  if [ ! -e "$tool" ]; then
++    echo "missing $tool (set ANDROID_SDK_ROOT)" >&2
++    exit 1
++  fi
++done
++link_jar=$jar
++for candidate in $(ls -d "$sdk"/platforms/android-* 2>/dev/null | sort -Vr); do
++  if "$aapt2" dump resources "$candidate/android.jar" > /dev/null 2>&1; then
++    link_jar=$candidate/android.jar
++    break
++  fi
++done
++
++# Native libraries: host, runtime, GPU plugin, adrenotools hooks (required
++# by the SDK's custom-driver loader), and the shared libc++.
++libs=(libmain.so librexruntime.so librexgpu-fh1.so
++      libhook_impl.so libmain_hook.so libfile_redirect_hook.so libgsl_alloc_hook.so)
++libcxx=$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so
++if [ ! -f "$libcxx" ]; then
++  echo "missing $libcxx (set NDK_ROOT)" >&2
++  exit 1
++fi
++
++rm -rf "$out"
++mkdir -p "$out/classes" "$out/dex" "$out/apk/lib/arm64-v8a"
++
++for lib in "${libs[@]}"; do
++  found=$(find "$native" -name "$lib" -type f | head -n 1)
++  if [ -z "$found" ]; then
++    echo "missing $lib under $native; build android/project-sg first" >&2
++    find "$native" -name 'lib*.so' | sort >&2 || true
++    exit 1
++  fi
++  cp "$found" "$out/apk/lib/arm64-v8a/$lib"
++done
++cp "$libcxx" "$out/apk/lib/arm64-v8a/libc++_shared.so"
++
++# Manifest: separate applicationId/version/label; Java package stays
++# com.rottr.android, so the one relative activity name is made absolute.
++sed -e 's/package="com.rottr.android"/package="com.rottr.android.sg"/' \
++    -e 's/android:name=".ControlsEditorActivity"/android:name="com.rottr.android.ControlsEditorActivity"/' \
++    -e 's/ROTTR Recompiled/ROTTR SG/g' \
++    "$here/src/main/AndroidManifest.xml" > "$out/AndroidManifest.xml"
++grep -q 'package="com.rottr.android.sg"' "$out/AndroidManifest.xml"
++
++"$aapt2" compile --dir "$here/src/main/res" -o "$out/res.zip"
++"$aapt2" link -o "$out/base.apk" -I "$link_jar" \
++  --manifest "$out/AndroidManifest.xml" \
++  --min-sdk-version "$min_sdk" --target-sdk-version "$target_sdk" \
++  --compile-sdk-version-code "$compile_sdk" \
++  --version-code 4 --version-name 0.4-sg \
++  "$out/res.zip"
++
++# Java: ROTTR launcher/activity + SDL3 glue from the SDK tree when provided.
++find "$here/src/main/java/com" -name '*.java' > "$out/sources.txt"
++if [ -n "${SDL_JAVA_DIR:-}" ] && [ -d "$SDL_JAVA_DIR" ]; then
++  find "$SDL_JAVA_DIR" -name '*.java' >> "$out/sources.txt"
++  echo "SDL Java sources: $SDL_JAVA_DIR"
++else
++  find "$here/src/main/java/org" -name '*.java' >> "$out/sources.txt"
++  echo "SDL Java sources: bundled (SDL_JAVA_DIR not set)"
++fi
++javac -nowarn -encoding UTF-8 -source 17 -target 17 -classpath "$jar" \
++  -d "$out/classes" @"$out/sources.txt" 2> "$out/javac.log" || {
++    cat "$out/javac.log" >&2
++    exit 1
++  }
++find "$out/classes" -name '*.class' > "$out/classes.txt"
++"$bt/d8" --lib "$jar" --min-api "$min_sdk" --output "$out/dex" @"$out/classes.txt"
++
++(cd "$out/apk" && unzip -q -o "$out/base.apk")
++cp "$out/dex/classes.dex" "$out/apk/"
++(
++  cd "$out/apk"
++  zip -q -X -0 "$out/unsigned.apk" resources.arsc
++  zip -q -X -r "$out/unsigned.apk" . -x resources.arsc
++)
++
++ks=$HOME/.android/debug.keystore
++if [ ! -f "$ks" ]; then
++  mkdir -p "$(dirname "$ks")"
++  keytool -genkeypair -keystore "$ks" -storepass android -keypass android \
++    -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" \
++    -keyalg RSA -keysize 2048 -validity 10000 > /dev/null
++fi
++"$zipalign" -f 4 "$out/unsigned.apk" "$out/aligned.apk"
++"$zipalign" -c -v 4 "$out/aligned.apk"
++if ! unzip -lv "$out/aligned.apk" | awk '
++  $NF == "resources.arsc" {
++    found = 1
++    if ($2 != "Stored") bad = 1
++  }
++  END { exit !(found && !bad) }
++'; then
++  echo "resources.arsc must be present and stored uncompressed" >&2
++  exit 1
++fi
++"$bt/apksigner" sign --ks "$ks" --ks-key-alias androiddebugkey \
++  --ks-pass pass:android --key-pass pass:android \
++  --out "$apk" "$out/aligned.apk"
++"$bt/apksigner" verify --print-certs "$apk" > "$out/signature.txt"
++
++echo "$apk"
++ls -l "$apk"
++echo "native libraries:"
++ls -l "$out/apk/lib/arm64-v8a/" | tail -n +2
+diff --git a/android/project-sg/CMakeLists.txt b/android/project-sg/CMakeLists.txt
+new file mode 100644
+index 0000000..2bf0fc9
+--- /dev/null
++++ b/android/project-sg/CMakeLists.txt
+@@ -0,0 +1,88 @@
++# ROTTR Recompiled — ShiftGlue Android project (branch shiftglue)
++# Modeled on Rinto02/fm4-static-recomp-android (cmake/Fm4RexGlue.cmake), which
++# builds against the same pinned ShiftGlue SDK on Android. The ReXGlue 0.13.1
++# project in ../project is untouched and remains the main-branch fallback.
++cmake_minimum_required(VERSION 3.25)
++project(rottr_sg LANGUAGES C CXX)
++
++set(CMAKE_CXX_STANDARD 23)
++set(CMAKE_CXX_STANDARD_REQUIRED ON)
++set(CMAKE_CXX_EXTENSIONS OFF)
++set(CMAKE_POSITION_INDEPENDENT_CODE ON)
++
++set(REXSDK_DIR "" CACHE PATH "Path to the ShiftGlue SDK source tree")
++set(ROTTR_SG_GENERATED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/generated/default"
++    CACHE PATH "ShiftGlue-generated ROTTR sources (private, staged by CI)")
++if(NOT REXSDK_DIR)
++  message(FATAL_ERROR "Set REXSDK_DIR to the ShiftGlue SDK source tree")
++endif()
++if(NOT EXISTS "${ROTTR_SG_GENERATED_DIR}/sources.cmake")
++  message(FATAL_ERROR
++    "Generated sources missing at ${ROTTR_SG_GENERATED_DIR}; CI stages them "
++    "from the private ROTTR-PPC shiftglue-codegen branch")
++endif()
++if(NOT EXISTS "${ROTTR_SG_GENERATED_DIR}/rottr_init.h")
++  message(FATAL_ERROR "Generated rottr_init.h missing in ${ROTTR_SG_GENERATED_DIR}")
++endif()
++
++set(REXGLUE_ENABLE_TRACY OFF CACHE BOOL "Disable Tracy networking" FORCE)
++set(REXGLUE_BUILD_TESTS OFF CACHE BOOL "No SDK tests in the APK build" FORCE)
++set(REXGLUE_USE_VULKAN ON CACHE BOOL "Vulkan graphics backend" FORCE)
++set(SDL_HIDAPI_LIBUSB OFF CACHE BOOL "Disable optional libusb HID backend" FORCE)
++
++if(ANDROID)
++  add_compile_options(-march=armv8.2-a)
++  set(REXGLUE_ARM64_MARCH armv8.2-a)
++  add_compile_definitions(REXGLUE_ENABLE_PERF_COUNTERS REX_PHYSICAL_HEAP_4K_PAGES=1)
++endif()
++
++# Keep SDK artifacts inside this build tree.
++set(REXGLUE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/rexglue-artifacts"
++    CACHE PATH "ShiftGlue artifacts for the ROTTR host build" FORCE)
++add_subdirectory("${REXSDK_DIR}" rexglue-sdk EXCLUDE_FROM_ALL)
++if(ANDROID)
++  foreach(_lib IN ITEMS rexruntime rexgpu-fh1)
++    if(TARGET ${_lib})
++      target_link_options(${_lib} PRIVATE -Wl,-Bsymbolic-functions)
++    endif()
++  endforeach()
++endif()
++
++# Generated guest code. Runtime::Setup registers the entrypoint image through
++# PPCFuncMappings, so the separate registration TU is excluded (as in FM4).
++include("${ROTTR_SG_GENERATED_DIR}/sources.cmake")
++set(ROTTR_SG_GENERATED_SOURCES ${GENERATED_SOURCES})
++list(FILTER ROTTR_SG_GENERATED_SOURCES EXCLUDE REGEX "/rottr_register\\.cpp$")
++if(NOT ROTTR_SG_GENERATED_SOURCES)
++  message(FATAL_ERROR "sources.cmake listed no generated sources")
++endif()
++set_source_files_properties(${ROTTR_SG_GENERATED_SOURCES}
++    PROPERTIES COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:Clang,AppleClang>:-gline-tables-only>")
++
++add_library(rottr_recomp OBJECT ${ROTTR_SG_GENERATED_SOURCES})
++target_include_directories(rottr_recomp PRIVATE "${ROTTR_SG_GENERATED_DIR}")
++target_link_libraries(rottr_recomp PRIVATE rex::runtime)
++rexglue_apply_target_settings(rottr_recomp)
++if(EXISTS "${ROTTR_SG_GENERATED_DIR}/rottr_pch.h")
++  target_precompile_headers(rottr_recomp PRIVATE "${ROTTR_SG_GENERATED_DIR}/rottr_pch.h")
++endif()
++
++# SDLActivity loads libmain.so and calls its exported SDL_main(), which the
++# SDK injects via rexglue_configure_target (windowed_app_main_sdl.cpp).
++add_library(rottr_sg_host SHARED main.cpp)
++set_target_properties(rottr_sg_host PROPERTIES OUTPUT_NAME main)
++if(ANDROID)
++  target_link_options(rottr_sg_host PRIVATE -Wl,-Bsymbolic-functions)
++endif()
++target_include_directories(rottr_sg_host PRIVATE "${ROTTR_SG_GENERATED_DIR}")
++target_link_libraries(rottr_sg_host PRIVATE rottr_recomp rex::runtime rex::gpu-fh1)
++if(ANDROID)
++  find_package(Threads REQUIRED)
++  target_link_libraries(rottr_sg_host PRIVATE Threads::Threads ${CMAKE_DL_LIBS} log android)
++endif()
++rexglue_configure_target(rottr_sg_host GPU_PLUGINS fh1)
++# The injected rex_app.cpp needs imgui headers (private SDK dependency) and
++# the configured rex/version.h from the SDK sub-build, as in FM4.
++target_include_directories(rottr_sg_host PRIVATE "${REXSDK_DIR}/thirdparty/imgui")
++set_property(SOURCE "${REXGLUE_SHARE_DIR}/rex_app.cpp" APPEND PROPERTY
++    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}/rexglue-sdk/include")
+diff --git a/android/project-sg/main.cpp b/android/project-sg/main.cpp
+new file mode 100644
+index 0000000..4a56270
+--- /dev/null
++++ b/android/project-sg/main.cpp
+@@ -0,0 +1,232 @@
++// rottr - ShiftGlue recompiled host (Android arm64)
++//
++// ShiftGlue counterpart of ../project/main.cpp (ReXGlue 0.13.1). Differences
++// that matter:
++//  - rex::ReXApp + REX_DEFINE_APP instead of rex::app::TitleApp.
++//  - Flat-key cvar TOML (files/rottr.toml, written by RottrConfig.buildSg)
++//    instead of the settings registry.
++//  - game_data_root is an extracted game folder containing default.xex
++//    (ShiftGlue requires a directory); an ISO path is not accepted here.
++//  - Custom GPU driver goes through the SDK's android_gpu_driver cvar +
++//    REX_ANDROID_DRIVERS_DIR, not libadrenotools wiring in this file.
++//  - Guest FPS for the Java HUD counts real presented guest frames via
++//    SetNativeGuestOutputRenderer, as FM4 does. No overlay patch needed.
++
++#include <atomic>
++#include <chrono>
++#include <cstdint>
++#include <cstdlib>
++#include <filesystem>
++#include <fstream>
++#include <memory>
++#include <string>
++#include <system_error>
++
++#include <rex/cvar.h>
++#include <rex/logging.h>
++#include <rex/rex_app.h>
++#include <rex/system/gpu_plugin.h>
++#include <rex/system/interfaces/graphics.h>
++#include <rex/ui/windowed_app_context.h>
++
++#if defined(__ANDROID__)
++#include <SDL3/SDL_system.h>
++#include <jni.h>
++#endif
++
++#include "rottr_init.h"
++
++namespace {
++
++constexpr char kGameFolder[] = "/storage/emulated/0/ROTTR";
++constexpr char kLogPath[] = "/storage/emulated/0/ROTTR/rottr_log.txt";
++
++// Presented guest frames, counted in OnPreSetup's renderer callback and
++// sampled by the JNI HUD feed below.
++std::atomic<uint64_t> g_presented_frames{0};
++
++bool HasDefaultXex(const std::filesystem::path& dir) {
++  std::error_code ec;
++  return std::filesystem::is_regular_file(dir / "default.xex", ec);
++}
++
++// Resolve the extracted game folder. Candidates, in order:
++//  1. game_data_root from files/rottr.toml (launcher selection). A selected
++//     default.xex file means its folder; a selected ISO/other file means its
++//     folder is tried, then the search below.
++//  2. /storage/emulated/0/ROTTR itself, then any direct subfolder of it.
++// Returns the first candidate containing default.xex, else the launcher
++// selection (or kGameFolder) so the SDK error names what was configured.
++std::filesystem::path ResolveGameFolder(const std::filesystem::path& configured) {
++  std::error_code ec;
++  if (!configured.empty()) {
++    if (std::filesystem::is_directory(configured, ec) && HasDefaultXex(configured)) {
++      return configured;
++    }
++    if (std::filesystem::is_regular_file(configured, ec) &&
++        HasDefaultXex(configured.parent_path())) {
++      return configured.parent_path();
++    }
++  }
++  const std::filesystem::path root(kGameFolder);
++  if (HasDefaultXex(root)) {
++    return root;
++  }
++  for (const auto& entry : std::filesystem::directory_iterator(root, ec)) {
++    if (entry.is_directory(ec) && HasDefaultXex(entry.path())) {
++      return entry.path();
++    }
++  }
++  return configured.empty() ? root : configured;
++}
++
++// Minimal flat-TOML string lookup, only for game_data_root before the SDK
++// loads the config (OnConfigurePaths runs before LoadConfig, and the cvar
++// alone would not move paths.game_data_root). The launcher writes exactly
++// `game_data_root = "..."` with backslash/quote escaping.
++std::string ReadConfigString(const std::filesystem::path& file, const char* key) {
++  std::ifstream in(file);
++  std::string line;
++  const std::string prefix = std::string(key) + " = \"";
++  while (std::getline(in, line)) {
++    if (!line.starts_with(prefix)) {
++      continue;
++    }
++    std::string value;
++    for (size_t i = prefix.size(); i < line.size(); ++i) {
++      if (line[i] == '\\' && i + 1 < line.size()) {
++        value += line[++i];
++      } else if (line[i] == '"') {
++        return value;
++      } else {
++        value += line[i];
++      }
++    }
++    return value;
++  }
++  return {};
++}
++
++void LogConfigFile(const std::filesystem::path& file) {
++  std::error_code ec;
++  if (!std::filesystem::exists(file, ec)) {
++    REXLOG_WARN("launcher config {} does not exist: launcher options are NOT applied",
++                file.string());
++    return;
++  }
++  REXLOG_INFO("launcher config {} ({} bytes):", file.string(),
++              static_cast<unsigned long long>(std::filesystem::file_size(file, ec)));
++  std::ifstream in(file);
++  std::string line;
++  while (std::getline(in, line)) {
++    REXLOG_INFO("  rottr.toml| {}", line);
++  }
++}
++
++}  // namespace
++
++class RottrApp final : public rex::ReXApp {
++ public:
++  using rex::ReXApp::ReXApp;
++
++  static std::unique_ptr<rex::ui::WindowedApp> Create(rex::ui::WindowedAppContext& context) {
++    return std::unique_ptr<RottrApp>(new RottrApp(context, "rottr", PPCImageConfig));
++  }
++
++ protected:
++  void OnConfigurePaths(rex::PathConfig& paths) override {
++#if defined(__ANDROID__)
++    // The SDK entry already ran InitializeAndroidSystemForApplicationContext;
++    // do not duplicate AndroidInitialize here.
++    const char* internal = SDL_GetAndroidInternalStoragePath();
++    const std::filesystem::path files = internal ? internal : kGameFolder;
++    paths.config_path = files / "rottr.toml";
++    paths.user_data_root = files / "user";
++    paths.cache_root = files / "cache";
++    paths.metadata_root = files / "metadata";
++    // Base game only: ShiftGlue ignores the TU6 title update anyway.
++    paths.update_data_root.clear();
++
++    const std::string configured = ReadConfigString(paths.config_path, "game_data_root");
++    paths.game_data_root = ResolveGameFolder(configured);
++
++    // Custom GPU driver packages installed by the launcher live in
++    // files/driver/<name>; the SDK copies the selected one to internal
++    // storage and loads it through its own libadrenotools.
++    const std::string drivers_dir = (files / "driver").string();
++    setenv("REX_ANDROID_DRIVERS_DIR", drivers_dir.c_str(), 1);
++
++    std::error_code ec;
++    std::filesystem::create_directories(kGameFolder, ec);
++    std::filesystem::create_directories(paths.user_data_root, ec);
++    std::filesystem::create_directories(paths.cache_root, ec);
++    std::filesystem::create_directories(paths.metadata_root, ec);
++#else
++    (void)paths;
++#endif
++  }
++
++  void OnPostInitLogging() override {
++#if defined(__ANDROID__)
++    // Logcat sink is automatic in ShiftGlue (tag "rexglue"). The file log
++    // goes to kLogPath via the log_file cvar the launcher writes; prove the
++    // config that reached the SDK, as the ReXGlue host did.
++    if (const char* internal = SDL_GetAndroidInternalStoragePath()) {
++      LogConfigFile(std::filesystem::path(internal) / "rottr.toml");
++    }
++    REXLOG_INFO("log file (log_file cvar): {}", rex::cvar::GetFlagByName("log_file"));
++    REXLOG_INFO("android_gpu_driver: {}", rex::cvar::GetFlagByName("android_gpu_driver"));
++#endif
++  }
++
++  void OnPreSetup(rex::RuntimeConfig& config) override {
++    config.gpu_plugin = "fh1";
++    // Load the plugin here (as FM4 does) so the presented-frame counter can
++    // be registered before presentation setup; ReXApp would otherwise load
++    // it after OnPreSetup. Plugin cvars register on load, and deferred
++    // config values then apply to them.
++    config.graphics =
++        rex::system::LoadGpuPlugin(config.gpu_plugin, rex::cvar::GetFlagByName("gpu_backend"));
++    if (!config.graphics) {
++      REXLOG_ERROR("failed to load GPU plugin 'fh1'; see log for details");
++      return;
++    }
++    g_presented_frames.store(0, std::memory_order_relaxed);
++    config.graphics->SetNativeGuestOutputRenderer(
++        [](const rex::system::NativeGuestOutputRenderContext& context) {
++          if (context.phase == rex::system::NativeGuestOutputPhase::kPresented) {
++            g_presented_frames.fetch_add(1, std::memory_order_relaxed);
++          }
++          return false;
++        });
++  }
++};
++
++REX_DEFINE_APP(rottr, RottrApp::Create)
++
++#if defined(__ANDROID__)
++// Guest frame rate for the Java HUD: presented guest frames per second over
++// the interval since the previous call. -1 until two samples exist.
++extern "C" JNIEXPORT jfloat JNICALL Java_com_rottr_android_RottrActivity_nativeGuestFps(JNIEnv*,
++                                                                                         jclass) {
++  static uint64_t last_frames = 0;
++  static std::chrono::steady_clock::time_point last_time{};
++  static bool have_sample = false;
++  const uint64_t frames = g_presented_frames.load(std::memory_order_relaxed);
++  const auto now = std::chrono::steady_clock::now();
++  if (!have_sample) {
++    last_frames = frames;
++    last_time = now;
++    have_sample = true;
++    return -1.0f;
++  }
++  const double seconds = std::chrono::duration<double>(now - last_time).count();
++  if (seconds < 0.25) {
++    return -1.0f;
++  }
++  const double fps = static_cast<double>(frames - last_frames) / seconds;
++  last_frames = frames;
++  last_time = now;
++  return static_cast<jfloat>(fps);
++}
++#endif
+diff --git a/android/src/main/java/com/rottr/android/RottrActivity.java b/android/src/main/java/com/rottr/android/RottrActivity.java
+index 2479260..468f965 100644
+--- a/android/src/main/java/com/rottr/android/RottrActivity.java
++++ b/android/src/main/java/com/rottr/android/RottrActivity.java
+@@ -132,7 +132,30 @@ public class RottrActivity extends SDLActivity {
+         }
+     }
+ 
+-    /** Return to the launcher when Android Back is used. */
++    /**
++     * ShiftGlue APK (com.rottr.android.sg): SDL is inside librexruntime.so,
++     * there is no libSDL3.so. ReXGlue APK keeps the SDL3 + main pair.
++     */
++    @Override
++    protected String[] getLibraries() {
++        if (getPackageName().endsWith(".sg")) {
++            return new String[] {"c++_shared", "rexruntime", "main"};
++        }
++        return super.getLibraries();
++    }
++
++    /** Called reflectively by ShiftGlue's settings UI to import a GPU driver. */
++    public void importGpuDriver() {
++        runOnUiThread(() -> {
++            android.widget.Toast.makeText(this,
++                    "Install or choose the GPU driver in the launcher options",
++                    android.widget.Toast.LENGTH_LONG).show();
++            startActivity(new android.content.Intent(this, RottrLauncher.class)
++                    .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
++        });
++    }
++
++    /** Guest FPS from native presented-frame counting (ShiftGlue) / overlay (ReXGlue). */
+     private static native float nativeGuestFps();
+ 
+     static float guestFps() {
+@@ -228,11 +251,15 @@ public class RottrActivity extends SDLActivity {
+             TouchControls.onHud = () -> hud.setVisibility(
+                     hud.getVisibility() == android.view.View.VISIBLE ? android.view.View.GONE
+                                                                      : android.view.View.VISIBLE);
+-            // Turns on the SDK overlay once; it draws nothing but feeds the guest FPS to the HUD.
+-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+-                SDLActivity.onNativeKeyDown(android.view.KeyEvent.KEYCODE_F3);
+-                SDLActivity.onNativeKeyUp(android.view.KeyEvent.KEYCODE_F3);
+-            }, 8000);
++            // ReXGlue only: turns on the SDK overlay once; it draws nothing but
++            // feeds the guest FPS to the HUD. ShiftGlue counts presented guest
++            // frames natively, so no overlay toggle is needed (or wanted).
++            if (!getPackageName().endsWith(".sg")) {
++                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
++                    SDLActivity.onNativeKeyDown(android.view.KeyEvent.KEYCODE_F3);
++                    SDLActivity.onNativeKeyUp(android.view.KeyEvent.KEYCODE_F3);
++                }, 8000);
++            }
+         } catch (Throwable t) {
+             add("overlay setup failed: " + t);
+             flush();
+diff --git a/android/src/main/java/com/rottr/android/RottrConfig.java b/android/src/main/java/com/rottr/android/RottrConfig.java
+index 1160e29..20c734b 100644
+--- a/android/src/main/java/com/rottr/android/RottrConfig.java
++++ b/android/src/main/java/com/rottr/android/RottrConfig.java
+@@ -111,12 +111,88 @@ final class RottrConfig {
+         return s.toString();
+     }
+ 
++    /**
++     * ShiftGlue variant (package com.rottr.android.sg): flat-key cvar TOML.
++     * Every key below was verified against REXCVAR_DEFINE in the pinned
++     * ShiftGlue SDK; options with no ShiftGlue equivalent are dropped rather
++     * than written under invented names. game_data_root is the extracted
++     * game folder (or a default.xex / ISO path whose folder the host tries);
++     * the host resolves it in OnConfigurePaths.
++     */
++    static String buildSg(SharedPreferences p, long ramMb) {
++        StringBuilder s = new StringBuilder();
++        s.append("# Generated by the ROTTR Recompiled (ShiftGlue) launcher. Edits are overwritten.\n");
++        String iso = p.getString("iso_path", "");
++        if (!iso.isEmpty()) s.append("game_data_root = ").append(q(iso)).append('\n');
++        s.append("gpu_backend = \"vulkan\"\n");
++        String rt = p.getString("rt_path", "fbo");
++        if (!rt.equals("auto")) s.append("render_target_path_vulkan = ").append(q(rt)).append('\n');
++        String rr = p.getString("resolve_readback", "none");
++        s.append("readback_resolve = ").append(q(rr)).append('\n');
++        s.append("vulkan_readback_resolve = ").append(!rr.equals("none")).append('\n');
++        s.append("gamma_render_target_as_unorm16 = ")
++                .append(p.getBoolean("gamma_unorm16", true)).append('\n');
++        String res = p.getString("resolution", "1280x720");
++        String[] wh = res.split("x");
++        if (wh.length == 2) {
++            s.append("video_mode_width = ").append(wh[0]).append('\n');
++            s.append("video_mode_height = ").append(wh[1]).append('\n');
++        }
++        int scale = Integer.parseInt(p.getString("res_scale", "1"));
++        s.append("resolution_scale = ").append(scale).append('\n');
++        // Android gate for resolution_scale in ShiftGlue (default false).
++        s.append("android_allow_resolution_scale = ").append(scale > 1).append('\n');
++        s.append("vsync = ").append(p.getBoolean("vsync", true)).append('\n');
++        int frameLimit = (int) Math.round(Double.parseDouble(p.getString("frame_limit", "0")));
++        s.append("host_present_fps_limit = ").append(frameLimit).append('\n');
++        s.append("swap_post_effect = ").append(q(p.getString("aa", "none"))).append('\n');
++        s.append("anisotropic_override = ").append(p.getString("aniso", "3")).append('\n');
++        s.append("async_shader_compilation = ")
++                .append(p.getBoolean("async_shaders", true)).append('\n');
++        s.append("occlusion_query_enable = ").append(p.getBoolean("occlusion", true)).append('\n');
++        if (p.getBoolean("skip_readback", false)) {
++            s.append("readback_memexport = false\n");
++            s.append("vulkan_readback_memexport = false\n");
++        }
++        String tier = p.getString("tex_cache", "auto");
++        if (tier.equals("auto")) {
++            tier = ramMb >= 10000 ? "max" : ramMb >= 7000 ? "high" : ramMb >= 5000 ? "balanced" : "low";
++        }
++        int soft, hard;
++        switch (tier) {
++            case "low": soft = 256; hard = 512; break;
++            case "high": soft = 1536; hard = 2560; break;
++            case "max": soft = 2560; hard = 3584; break;
++            default: soft = 768; hard = 1536; break;
++        }
++        s.append("texture_cache_memory_limit_soft = ").append(soft).append('\n');
++        s.append("texture_cache_memory_limit_hard = ").append(hard).append('\n');
++        s.append("vulkan_sparse_shared_memory = ").append(p.getBoolean("sparse", false)).append('\n');
++        s.append("vulkan_dynamic_rendering = ").append(p.getBoolean("dyn_render", true)).append('\n');
++        // Custom GPU driver: folder name under files/driver (host sets
++        // REX_ANDROID_DRIVERS_DIR), empty = system driver.
++        s.append("android_gpu_driver = ").append(q(p.getString("custom_driver", ""))).append('\n');
++        s.append("audio_mute = ").append(!p.getBoolean("sound", true)).append('\n');
++        s.append("mnk_mode = true\n");
++        s.append("fullscreen = true\n");
++        boolean verbose = p.getBoolean("verbose_log", false);
++        s.append("log_level = ").append(q(verbose ? "debug" : "info")).append('\n');
++        s.append("log_file = \"/storage/emulated/0/ROTTR/rottr_log.txt\"\n");
++        return s.toString();
++    }
++
++    static boolean isShiftGlue(Context c) {
++        return c.getPackageName().endsWith(".sg");
++    }
++
+     /** Writes files/rottr.toml. Returns false when the file could not be written. */
+     static boolean write(Context c) {
+         try {
+             File f = new File(c.getFilesDir(), "rottr.toml");
++            String text = isShiftGlue(c) ? buildSg(prefs(c), ramMb(c))
++                                          : build(prefs(c), ramMb(c));
+             try (FileOutputStream o = new FileOutputStream(f)) {
+-                o.write(build(prefs(c), ramMb(c)).getBytes("UTF-8"));
++                o.write(text.getBytes("UTF-8"));
+             }
+             writeDriver(c);
+             return true;
+diff --git a/android/src/main/java/com/rottr/android/RottrLauncher.java b/android/src/main/java/com/rottr/android/RottrLauncher.java
+index 006fcab..e8a553f 100644
+--- a/android/src/main/java/com/rottr/android/RottrLauncher.java
++++ b/android/src/main/java/com/rottr/android/RottrLauncher.java
+@@ -557,7 +557,12 @@ public class RottrLauncher extends Activity {
+ 
+     private String isoLabel() {
+         String p = prefs.getString("iso_path", "");
+-        return p.isEmpty() ? "Default: /storage/emulated/0/ROTTR/rottr.iso" : p;
++        if (!p.isEmpty()) return p;
++        // ShiftGlue needs the extracted game folder (default.xex inside),
++        // not an ISO image.
++        return getPackageName().endsWith(".sg")
++                ? "Default: extracted game folder in /storage/emulated/0/ROTTR"
++                : "Default: /storage/emulated/0/ROTTR/rottr.iso";
+     }
+ 
+     private void pickIso() {
+@@ -637,8 +642,13 @@ public class RottrLauncher extends Activity {
+         String iso = prefs.getString("iso_path", "");
+         if (!iso.isEmpty()) {
+             File image = new File(iso);
+-            if (!image.isFile() || !image.canRead()) {
+-                Toast.makeText(this, "ISO is missing or unreadable: " + iso,
++            // ShiftGlue: selection may be the extracted folder, its
++            // default.xex, or an ISO whose folder holds the extracted game.
++            boolean ok = getPackageName().endsWith(".sg")
++                    ? image.canRead() && (image.isFile() || image.isDirectory())
++                    : image.isFile() && image.canRead();
++            if (!ok) {
++                Toast.makeText(this, "Game selection is missing or unreadable: " + iso,
+                         Toast.LENGTH_LONG).show();
+                 return;
+             }
+diff --git a/docs/03-SHIFTGLUE-MIGRATION.md b/docs/03-SHIFTGLUE-MIGRATION.md
+index b3f1643..b3fba10 100644
+--- a/docs/03-SHIFTGLUE-MIGRATION.md
++++ b/docs/03-SHIFTGLUE-MIGRATION.md
+@@ -1,5 +1,12 @@
+ # ROTTR → ShiftGlue SDK migration guide (for the next AI)
+ 
++## Status update (2026-12-10, steps 1–7 implemented, CI/device pending)
++- `android/project-sg/` builds against ShiftGlue in-tree (FM4 pattern: `-march=armv8.2-a`, `REX_PHYSICAL_HEAP_4K_PAGES=1`, `-Wl,-Bsymbolic-functions`, generated `sources.cmake` into an OBJECT recomp library, `rottr_register.cpp` excluded, `rexglue_configure_target(... GPU_PLUGINS fh1)`). Generated sources are staged by CI from private `ROTTR-PPC` branch `shiftglue-codegen` (`rottr-sg/generated/default`); never commit them here.
++- New host `android/project-sg/main.cpp`: `rex::ReXApp`, `gpu_plugin = "fh1"` loaded in `OnPreSetup`, presented-frame counter for the HUD, paths/config in `OnConfigurePaths`. **game_data_root must be the extracted folder containing `default.xex`** (host searches `/storage/emulated/0/ROTTR` and its direct subfolders, or the launcher selection). Log file via `log_file` cvar to `/storage/emulated/0/ROTTR/rottr_log.txt`; logcat is automatic.
++- Config: `RottrConfig.buildSg` writes flat-key ShiftGlue cvars (verified names only) when package is `com.rottr.android.sg`; ReXGlue config path unchanged. Custom driver via `android_gpu_driver` cvar + `REX_ANDROID_DRIVERS_DIR=files/driver`; launcher driver UI kept, `importGpuDriver()` added for the SDK settings UI.
++- Separate APK: `android/build-apk-sg.sh` → `com.rottr.android.sg`, `0.4-sg`, minSdk 33, SDL Java from the SDK SDL3 tree, libs `libmain/librexruntime/librexgpu-fh1` + adrenotools hooks + `libc++_shared`. Workflow `.github/workflows/shiftglue-android.yml` publishes the APK only to private `ROTTR-PPC` releases.
++- Not yet verified: CI green, device boot/render (step 8), shader cache (step 9), TU6. Do not claim any of these without evidence.
++
+ Goal: a native Android (arm64, SDL3 APK) port of Rise of the Tomb Raider (Xbox 360) that boots and renders correctly on a Redmi Turbo 4 Pro (Snapdragon 8s Gen 4, Adreno 825, 12 GB, Android 17). The user has no PC. Every build runs only in GitHub Actions (rule in AGENTS.md: no local builds, batch pushes). Do not make mistakes in code; the user has very little patience and very limited usage left.
+ 
+ ## Why we are migrating

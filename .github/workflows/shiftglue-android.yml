@@ -1,0 +1,179 @@
+name: ShiftGlue Android APK
+
+# Builds the ShiftGlue APK (com.rottr.android.sg, 0.4-sg) from the private
+# ShiftGlue-generated sources. The APK contains game-derived native code, so
+# it is published ONLY to the private ROTTR-PPC repo, never as a public
+# artifact. A green run proves compilation and packaging only; boot/render
+# require device evidence (docs/03-SHIFTGLUE-MIGRATION.md step 8).
+on:
+  push:
+    branches: [ shiftglue ]
+    paths:
+      - 'android/project-sg/**'
+      - 'android/build-apk-sg.sh'
+      - 'android/src/**'
+      - '.github/workflows/shiftglue-android.yml'
+  workflow_dispatch:
+    inputs:
+      sdk_ref:
+        description: "shiftglue-sdk commit"
+        default: "e9dcdc1b5ef2866960b76e4fda5d1387f6ad00a4"
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: rottr-shiftglue-apk
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    container:
+      image: ghcr.io/rinto02/rottr-android-builder:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    env:
+      ANDROID_HOME: /opt/android-sdk
+      ANDROID_SDK_ROOT: /opt/android-sdk
+      NDK_ROOT: /opt/android-ndk-r29
+      ANDROID_NDK_HOME: /opt/android-ndk-r29
+      ANDROID_NDK_ROOT: /opt/android-ndk-r29
+      CCACHE_DIR: ${{ github.workspace }}/.ccache-sg
+      CCACHE_COMPILERCHECK: content
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 5G
+      CCACHE_COMPRESS: "1"
+      CCACHE_COMPRESSLEVEL: "3"
+      CCACHE_SLOPPINESS: include_file_mtime,include_file_ctime,time_macros,pch_defines
+      SG_SDK_REF: ${{ inputs.sdk_ref || 'e9dcdc1b5ef2866960b76e4fda5d1387f6ad00a4' }}
+    steps:
+      - name: Checkout public Android project
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check private repository credential
+        env:
+          ROTTR_PPC_TOKEN: ${{ secrets.ROTTR_PPC_TOKEN }}
+        run: |
+          test -n "$ROTTR_PPC_TOKEN" || {
+            echo "::error::Create repository secret ROTTR_PPC_TOKEN with Contents read/write access to Rinto02/ROTTR-PPC"
+            exit 1
+          }
+
+      - name: Checkout private ShiftGlue-generated sources
+        uses: actions/checkout@v4
+        with:
+          repository: Rinto02/ROTTR-PPC
+          ref: shiftglue-codegen
+          token: ${{ secrets.ROTTR_PPC_TOKEN }}
+          path: private-source
+          persist-credentials: false
+
+      - name: Fetch ShiftGlue SDK with submodules
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none https://github.com/i2kiselev/shiftglue-sdk sg
+          git -C sg checkout "$SG_SDK_REF"
+          git -C sg submodule update --init --recursive --depth 1 --jobs 8 || \
+            git -C sg submodule update --init --recursive --jobs 8
+          git -C sg log -1 --format='SDK %H'
+
+      - name: Restore Android compiler cache
+        id: ccache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache-sg
+          key: android-sg-ccache-v1-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            android-sg-ccache-v1-${{ runner.os }}-
+
+      - name: Verify container toolchain
+        run: |
+          clang-20 --version
+          cmake --version
+          ninja --version
+          test -x "$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"
+          test -x "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner"
+          test -d sg/thirdparty/sdl3/android-project/app/src/main/java
+
+      - name: Stage private generated sources into project-sg
+        run: |
+          set -euo pipefail
+          test -f private-source/rottr-sg/generated/default/sources.cmake
+          test -f private-source/rottr-sg/generated/default/rottr_init.h
+          mkdir -p android/project-sg/generated
+          rm -rf android/project-sg/generated/default
+          cp -a private-source/rottr-sg/generated/default android/project-sg/generated/
+          ls android/project-sg/generated/default | wc -l
+
+      - name: Configure ShiftGlue Android build
+        run: |
+          set -euo pipefail
+          cmake -S android/project-sg -B android/project-sg/out/build/android-arm64 \
+            -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_ROOT/build/cmake/android.toolchain.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-33 \
+            -DANDROID_STL=c++_shared \
+            -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384" \
+            -DREXSDK_DIR="$GITHUB_WORKSPACE/sg" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build ShiftGlue runtime, recompiled game and APK libraries
+        run: |
+          ccache --zero-stats || true
+          cmake --build android/project-sg/out/build/android-arm64 \
+            --target rottr_sg_host -j"$(nproc)"
+          ccache --show-stats || true
+          find android/project-sg/out/build/android-arm64 -name 'lib*.so' | sort
+
+      - name: Save Android compiler cache
+        if: always() && steps.ccache-restore.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache-sg
+          key: android-sg-ccache-v1-${{ runner.os }}-${{ github.run_id }}
+
+      - name: Package ShiftGlue APK
+        env:
+          ROTTR_SG_NATIVE_BUILD: ${{ github.workspace }}/android/project-sg/out/build/android-arm64
+          SDL_JAVA_DIR: ${{ github.workspace }}/sg/thirdparty/sdl3/android-project/app/src/main/java
+        run: bash android/build-apk-sg.sh
+
+      - name: Verify APK contents and signature
+        run: |
+          APK=android/build-sg/rottr-sg-debug.apk
+          test -s "$APK"
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/zipalign" -c -v 4 "$APK"
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libmain.so'
+          unzip -l "$APK" | grep 'lib/arm64-v8a/librexruntime.so'
+          unzip -l "$APK" | grep 'lib/arm64-v8a/librexgpu-fh1.so'
+          ls -lh "$APK"
+
+      - name: Publish APK to private ROTTR-PPC release
+        env:
+          GH_TOKEN: ${{ secrets.ROTTR_PPC_TOKEN }}
+        run: |
+          test -n "$GH_TOKEN" || {
+            echo "::error::Add ROTTR_PPC_TOKEN with Contents read/write access to Rinto02/ROTTR-PPC"
+            exit 1
+          }
+          tag="android-sg-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" android/build-sg/rottr-sg-debug.apk \
+            --repo Rinto02/ROTTR-PPC \
+            --prerelease \
+            --title "ROTTR ShiftGlue Android debug APK (run ${GITHUB_RUN_NUMBER})" \
+            --notes "Automated arm64-v8a ShiftGlue debug APK (com.rottr.android.sg 0.4-sg) from Rinto02/rottr-android commit ${GITHUB_SHA}. Experimental: device install, Vulkan presentation and game boot are not verified. Game data: extracted folder containing default.xex in /storage/emulated/0/ROTTR."
+          gh release view "$tag" --repo Rinto02/ROTTR-PPC

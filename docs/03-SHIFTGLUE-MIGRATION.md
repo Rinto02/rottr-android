@@ -1,5 +1,12 @@
 # ROTTR → ShiftGlue SDK migration guide (for the next AI)
 
+## Status update (2026-12-10, steps 1–7 implemented, CI/device pending)
+- `android/project-sg/` builds against ShiftGlue in-tree (FM4 pattern: `-march=armv8.2-a`, `REX_PHYSICAL_HEAP_4K_PAGES=1`, `-Wl,-Bsymbolic-functions`, generated `sources.cmake` into an OBJECT recomp library, `rottr_register.cpp` excluded, `rexglue_configure_target(... GPU_PLUGINS fh1)`). Generated sources are staged by CI from private `ROTTR-PPC` branch `shiftglue-codegen` (`rottr-sg/generated/default`); never commit them here.
+- New host `android/project-sg/main.cpp`: `rex::ReXApp`, `gpu_plugin = "fh1"` loaded in `OnPreSetup`, presented-frame counter for the HUD, paths/config in `OnConfigurePaths`. **game_data_root must be the extracted folder containing `default.xex`** (host searches `/storage/emulated/0/ROTTR` and its direct subfolders, or the launcher selection). Log file via `log_file` cvar to `/storage/emulated/0/ROTTR/rottr_log.txt`; logcat is automatic.
+- Config: `RottrConfig.buildSg` writes flat-key ShiftGlue cvars (verified names only) when package is `com.rottr.android.sg`; ReXGlue config path unchanged. Custom driver via `android_gpu_driver` cvar + `REX_ANDROID_DRIVERS_DIR=files/driver`; launcher driver UI kept, `importGpuDriver()` added for the SDK settings UI.
+- Separate APK: `android/build-apk-sg.sh` → `com.rottr.android.sg`, `0.4-sg`, minSdk 33, SDL Java from the SDK SDL3 tree, libs `libmain/librexruntime/librexgpu-fh1` + adrenotools hooks + `libc++_shared`. Workflow `.github/workflows/shiftglue-android.yml` publishes the APK only to private `ROTTR-PPC` releases.
+- Not yet verified: CI green, device boot/render (step 8), shader cache (step 9), TU6. Do not claim any of these without evidence.
+
 Goal: a native Android (arm64, SDL3 APK) port of Rise of the Tomb Raider (Xbox 360) that boots and renders correctly on a Redmi Turbo 4 Pro (Snapdragon 8s Gen 4, Adreno 825, 12 GB, Android 17). The user has no PC. Every build runs only in GitHub Actions (rule in AGENTS.md: no local builds, batch pushes). Do not make mistakes in code; the user has very little patience and very limited usage left.
 
 ## Why we are migrating

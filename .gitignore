@@ -1,5 +1,6 @@
 # Build / game artifacts
 build/
+android/build-sg/
 /build-android/
 /build-android2/
 /android/.cxx/

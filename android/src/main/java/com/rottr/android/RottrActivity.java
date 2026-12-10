@@ -132,7 +132,30 @@ public class RottrActivity extends SDLActivity {
         }
     }
 
-    /** Return to the launcher when Android Back is used. */
+    /**
+     * ShiftGlue APK (com.rottr.android.sg): SDL is inside librexruntime.so,
+     * there is no libSDL3.so. ReXGlue APK keeps the SDL3 + main pair.
+     */
+    @Override
+    protected String[] getLibraries() {
+        if (getPackageName().endsWith(".sg")) {
+            return new String[] {"c++_shared", "rexruntime", "main"};
+        }
+        return super.getLibraries();
+    }
+
+    /** Called reflectively by ShiftGlue's settings UI to import a GPU driver. */
+    public void importGpuDriver() {
+        runOnUiThread(() -> {
+            android.widget.Toast.makeText(this,
+                    "Install or choose the GPU driver in the launcher options",
+                    android.widget.Toast.LENGTH_LONG).show();
+            startActivity(new android.content.Intent(this, RottrLauncher.class)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        });
+    }
+
+    /** Guest FPS from native presented-frame counting (ShiftGlue) / overlay (ReXGlue). */
     private static native float nativeGuestFps();
 
     static float guestFps() {
@@ -228,11 +251,15 @@ public class RottrActivity extends SDLActivity {
             TouchControls.onHud = () -> hud.setVisibility(
                     hud.getVisibility() == android.view.View.VISIBLE ? android.view.View.GONE
                                                                      : android.view.View.VISIBLE);
-            // Turns on the SDK overlay once; it draws nothing but feeds the guest FPS to the HUD.
-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                SDLActivity.onNativeKeyDown(android.view.KeyEvent.KEYCODE_F3);
-                SDLActivity.onNativeKeyUp(android.view.KeyEvent.KEYCODE_F3);
-            }, 8000);
+            // ReXGlue only: turns on the SDK overlay once; it draws nothing but
+            // feeds the guest FPS to the HUD. ShiftGlue counts presented guest
+            // frames natively, so no overlay toggle is needed (or wanted).
+            if (!getPackageName().endsWith(".sg")) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                    SDLActivity.onNativeKeyDown(android.view.KeyEvent.KEYCODE_F3);
+                    SDLActivity.onNativeKeyUp(android.view.KeyEvent.KEYCODE_F3);
+                }, 8000);
+            }
         } catch (Throwable t) {
             add("overlay setup failed: " + t);
             flush();

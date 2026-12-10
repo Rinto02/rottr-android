@@ -557,7 +557,12 @@ public class RottrLauncher extends Activity {
 
     private String isoLabel() {
         String p = prefs.getString("iso_path", "");
-        return p.isEmpty() ? "Default: /storage/emulated/0/ROTTR/rottr.iso" : p;
+        if (!p.isEmpty()) return p;
+        // ShiftGlue needs the extracted game folder (default.xex inside),
+        // not an ISO image.
+        return getPackageName().endsWith(".sg")
+                ? "Default: extracted game folder in /storage/emulated/0/ROTTR"
+                : "Default: /storage/emulated/0/ROTTR/rottr.iso";
     }
 
     private void pickIso() {
@@ -637,8 +642,13 @@ public class RottrLauncher extends Activity {
         String iso = prefs.getString("iso_path", "");
         if (!iso.isEmpty()) {
             File image = new File(iso);
-            if (!image.isFile() || !image.canRead()) {
-                Toast.makeText(this, "ISO is missing or unreadable: " + iso,
+            // ShiftGlue: selection may be the extracted folder, its
+            // default.xex, or an ISO whose folder holds the extracted game.
+            boolean ok = getPackageName().endsWith(".sg")
+                    ? image.canRead() && (image.isFile() || image.isDirectory())
+                    : image.isFile() && image.canRead();
+            if (!ok) {
+                Toast.makeText(this, "Game selection is missing or unreadable: " + iso,
                         Toast.LENGTH_LONG).show();
                 return;
             }
