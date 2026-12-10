@@ -10,3 +10,7 @@
 # 2026-12-10 run 4: indirect.unregistered target=0x82286388 lr=0x82319CBC);
 # runs to the next function at 0x822863A0 (0x18 bytes).
 0x82286388 = { size = 0x18 }
+# Indirect-called alternate entry inside sub_823E7708 (device crash
+# 2026-12-10 run 5: indirect.unregistered target=0x823E7758 lr=0x823E6500);
+# runs to the next function at 0x823E7788 (0x30 bytes).
+0x823E7758 = { size = 0x30 }
