@@ -61,12 +61,12 @@ jobs:
             -DCMAKE_CXX_STANDARD=23 -DREXGLUE_ENABLE_TRACY=OFF -DREXGLUE_BUILD_TESTS=OFF \
             -DSDL_HIDAPI_LIBUSB=OFF 2>&1 | tee configure.log | tail -40
           cmake --build sg-build --target rexglue -j"$(nproc)" 2>&1 | tee build.log | tail -40
-          find sg-build -name rexglue -type f -perm -u+x | head -3
+          find sg -name rexglue -type f -perm -u+x | head -3
 
       - name: Run codegen on the private XEX
         run: |
           set -euo pipefail
-          exe="$(find sg-build -name rexglue -type f -perm -u+x | head -1)"
+          exe="$(find sg -name rexglue -type f -perm -u+x | head -1)"; test -n "$exe"
           rm -rf private-source/rottr-sg
           "$exe" --log-level info --log-file codegen.log codegen shiftglue/rottr_manifest.toml || rc=$?
           echo "codegen exit: ${rc:-0}"
