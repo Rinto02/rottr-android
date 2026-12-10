@@ -198,11 +198,32 @@ class RottrApp final : public rex::ReXApp {
     paths.user_data_root = files / "user";
     paths.cache_root = files / "cache";
     paths.metadata_root = files / "metadata";
-    // Base game only: ShiftGlue ignores the TU6 title update anyway.
-    paths.update_data_root.clear();
+    // update_data_root is resolved below, after game_data_root.
 
     const std::string configured = ReadConfigString(paths.config_path, "game_data_root");
     paths.game_data_root = ResolveGameFolder(configured);
+    // The guest probes UPDATE:\\TITLEUPDATE.000.tiger and PATCH1.000.tiger
+    // at boot and appears to wait past the auto-save notice without them.
+    // Mount an update folder as update:\\ when the user has placed the TU
+    // files in ROTTR/update (or the game folder's update subfolder, or
+    // TITLEUPDATE.000.tiger directly in ROTTR). The xexp patch itself is
+    // still ignored by ShiftGlue; this only serves the TU data files.
+    paths.update_data_root.clear();
+    {
+      std::error_code ec;
+      const std::filesystem::path candidates[] = {
+          std::filesystem::path(kGameFolder) / "update",
+          paths.game_data_root / "update",
+          std::filesystem::path(kGameFolder),
+      };
+      for (const auto& candidate : candidates) {
+        if (std::filesystem::is_regular_file(
+                candidate / "TITLEUPDATE.000.tiger", ec)) {
+          paths.update_data_root = candidate;
+          break;
+        }
+      }
+    }
 
     // Custom GPU driver packages installed by the launcher live in
     // files/driver/<name>; the SDK copies the selected one to internal
