@@ -1,0 +1,12 @@
+# ShiftGlue (ReXGlue 0.10-based) codegen manifest for ROTTR.
+# Paths are relative to this file; CI checks the private repo out next to it as ../private-source
+# and the generated C++ is written straight into that checkout (never into the public tree).
+[project]
+name = "rottr"
+sdk_version = "0.10.0"
+game_root = "../private-source"
+
+[entrypoint]
+file_path = "../private-source/decrypted_default.xex"
+out_directory_path = "../private-source/rottr-sg/generated/decrypted_default"
+includes = []
