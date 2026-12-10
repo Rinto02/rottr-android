@@ -272,7 +272,10 @@ public class RottrActivity extends SDLActivity {
             try {
                 add("loading lib" + lib + ".so");
                 flush();
-                org.libsdl.app.SDL.loadLibrary(lib, this);
+                // System.loadLibrary directly: ShiftGlue's SDL makes
+                // SDL.loadLibrary package-private (CI run #2 javac error);
+                // the bundled SDL only adds an optional ReLinker path.
+                System.loadLibrary(lib);
                 add("loaded lib" + lib + ".so");
             } catch (Throwable t) {
                 add("LOAD FAILED lib" + lib + ".so: " + t);
