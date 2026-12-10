@@ -157,6 +157,10 @@ public class RottrActivity extends SDLActivity {
 
     @Override
     public void onBackPressed() {
+        handleBack();
+    }
+
+    private void handleBack() {
         long now = android.os.SystemClock.elapsedRealtime();
         if (now - lastBackMs > 2000) {
             lastBackMs = now;
@@ -211,6 +215,7 @@ public class RottrActivity extends SDLActivity {
             if (old != null) old.uncaughtException(t, e);
         });
         super.onCreate(savedInstanceState);
+        BackHandler.install(this, this::handleBack);
         try {
             android.content.SharedPreferences p = RottrConfig.prefs(this);
             if (p.getBoolean("touch", true)) {

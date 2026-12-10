@@ -27,6 +27,7 @@
         android:allowBackup="false"
         android:debuggable="true"
         android:extractNativeLibs="true"
+        android:enableOnBackInvokedCallback="true"
         android:largeHeap="true"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"

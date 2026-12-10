@@ -53,6 +53,7 @@ public class RottrLauncher extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        BackHandler.install(this, this::handleBack);
         prefs = RottrConfig.prefs(this);
         askedPermission = b != null && b.getBoolean("asked");
         FrameLayout root = new FrameLayout(this);
@@ -84,13 +85,25 @@ public class RottrLauncher extends Activity {
         }
     }
 
+    private long lastBackMs;
+
     @Override
     public void onBackPressed() {
+        handleBack();
+    }
+
+    private void handleBack() {
         if (!page.equals("main")) {
             show("main");
-        } else {
-            super.onBackPressed();
+            return;
         }
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastBackMs > 2000) {
+            lastBackMs = now;
+            Toast.makeText(this, "Press back again to exit", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        finishAndRemoveTask();
     }
 
     // ---- pages ----
