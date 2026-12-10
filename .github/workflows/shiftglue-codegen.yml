@@ -52,6 +52,14 @@ jobs:
             git -C sg submodule update --init --recursive --jobs 8
           git -C sg log -1 --format='SDK %H'
 
+      - name: Restore generator build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            sg-build
+            sg/out
+          key: sg-gen-${{ inputs.sdk_ref || 'e9dcdc1b5ef2866960b76e4fda5d1387f6ad00a4' }}
+
       - name: Build the rexglue generator
         run: |
           set -euo pipefail
@@ -72,7 +80,7 @@ jobs:
           echo "codegen exit: ${rc:-0}"
           tail -60 codegen.log || true
           test "${rc:-0}" = 0
-          ls private-source/rottr-sg/generated/decrypted_default | head
+          ls private-source/rottr-sg/generated/decrypted_default | wc -l
           du -sh private-source/rottr-sg
 
       - name: Commit generated code to the private repo (branch shiftglue-codegen)
