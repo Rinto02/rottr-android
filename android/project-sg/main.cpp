@@ -147,11 +147,20 @@ void SyncShaderCache(const std::filesystem::path& cache_root) {
   auto sync_dir = [](const std::filesystem::path& from,
                      const std::filesystem::path& to) {
     std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator(from, ec)) {
+    for (const auto& entry :
+         std::filesystem::recursive_directory_iterator(from, ec)) {
       if (!entry.is_regular_file(ec)) {
         continue;
       }
-      const std::filesystem::path dst = to / entry.path().filename();
+      // Preserve subdirectories: the shareable .xpso/.xsh storage lives
+      // under shaders/shareable, the pipeline cache at the top level.
+      const std::filesystem::path rel =
+          std::filesystem::relative(entry.path(), from, ec);
+      if (ec) {
+        continue;
+      }
+      const std::filesystem::path dst = to / rel;
+      std::filesystem::create_directories(dst.parent_path(), ec);
       const auto src_time = entry.last_write_time(ec);
       if (ec) {
         continue;
