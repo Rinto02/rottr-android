@@ -5,7 +5,7 @@
 # Indirect-called alternate entry inside sub_823E7708 (device crash
 # 2026-12-10: indirect.unregistered target=0x823E7730 lr=0x823E64A0);
 # runs to the next function at 0x823E7788 (0x58 bytes).
-0x823E7730 = { size = 0x58 }
+0x823E7730 = { size = 0x28 }
 # Indirect-called alternate entry inside sub_82286374 (device crash
 # 2026-12-10 run 4: indirect.unregistered target=0x82286388 lr=0x82319CBC);
 # runs to the next function at 0x822863A0 (0x18 bytes).
