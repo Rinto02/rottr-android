@@ -155,6 +155,32 @@ final class RottrConfig {
                 .append(p.getBoolean("async_shaders", false)).append('\n');
         s.append("vulkan_async_skip_incomplete_frames = false\n");
         s.append("fh1_async_specialized_passes = false\n");
+        // FM4 built-in defaults (built_in_defaults.cpp kAfterGpuPlugin),
+        // verified against the pinned SDK. fh1_msaa_single_sample is the
+        // critical one: at 1x the SDK's IsSingleSampleMsaaOutdated() never
+        // matches the single-sampled executor, so it rebuilt every GPU
+        // component every frame (~920 ms/frame in the run 7 device log,
+        // 1-5 FPS). FM4 sets it false.
+        s.append("fh1_msaa_single_sample = false\n");
+        s.append("clear_memory_page_state = false\n");
+        s.append("gpu_record_thread = true\n");
+        s.append("fh1_async_readbacks = true\n");
+        s.append("fh1_fold_clears = false\n");
+        s.append("fh1_skip_draws_without_effect = false\n");
+        s.append("fh1_resolve_to_textures = false\n");
+        s.append("fh1_direct_resolve_outdated = false\n");
+        s.append("fh1_stable_alpha_to_coverage = false\n");
+        s.append("fh1_native_stencil_export = false\n");
+        s.append("texture_band_reloads = false\n");
+        s.append("texture_layer_reloads = false\n");
+        s.append("texture_selective_binding_reset = false\n");
+        s.append("texture_cache_memory_budget_limits = false\n");
+        s.append("vulkan_texture_load_compute_copy = false\n");
+        s.append("vulkan_small_texture_copy_views = false\n");
+        s.append("fh1_readback_small_float_resolves = false\n");
+        s.append("swap_post_effect_scene_only = false\n");
+        s.append("execute_unclipped_draw_vs_on_cpu = false\n");
+        s.append("force_convert_quad_lists_to_triangle_lists = false\n");
         s.append("occlusion_query_enable = ").append(p.getBoolean("occlusion", true)).append('\n');
         if (p.getBoolean("skip_readback", false)) {
             s.append("readback_memexport = false\n");

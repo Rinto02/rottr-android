@@ -158,6 +158,16 @@ public class RottrActivity extends SDLActivity {
     /** Guest FPS from native presented-frame counting (ShiftGlue) / overlay (ReXGlue). */
     private static native float nativeGuestFps();
 
+    private static native int nativeGpuBusyPercent();
+
+    static int gpuBusyPercent() {
+        try {
+            return nativeGpuBusyPercent();
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
     static float guestFps() {
         try {
             return nativeGuestFps();

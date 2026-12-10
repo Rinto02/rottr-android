@@ -67,20 +67,20 @@ final class HudView extends View {
         edge.setStrokeWidth(1.5f * d);
         edge.setColor(0x66FFFFFF);
         label.setColor(0xFF8FA3B8);
-        label.setTextSize(10 * d);
+        label.setTextSize(8.5f * d);
         label.setTypeface(Typeface.DEFAULT_BOLD);
         value.setColor(0xFFFFFFFF);
-        value.setTextSize(13 * d);
+        value.setTextSize(11.5f * d);
         value.setTypeface(Typeface.MONOSPACE);
         value.setFakeBoldText(true);
-        big.setTextSize(26 * d);
+        big.setTextSize(17 * d);
         big.setTypeface(Typeface.DEFAULT_BOLD);
         bar.setStyle(Paint.Style.FILL);
     }
 
     @Override
     protected void onMeasure(int w, int h) {
-        setMeasuredDimension((int) (232 * d), (int) (92 * d));
+        setMeasuredDimension((int) (252 * d), (int) (34 * d));
     }
 
     @Override
@@ -206,6 +206,11 @@ final class HudView extends View {
                 }
             }
         }
+        if (gpuPct < 0) {
+            // kgsl sysfs is blocked for apps on some devices; the native
+            // memstore sampler (Ludashi/Bannerlator approach) still works.
+            gpuPct = RottrActivity.gpuBusyPercent();
+        }
         String[] clkFiles = {
             "/sys/class/kgsl/kgsl-3d0/gpuclk",
             "/sys/class/kgsl/kgsl-3d0/devfreq/cur_freq",
@@ -267,25 +272,38 @@ final class HudView extends View {
     @Override
     protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
-        box.set(1.5f * d, 1.5f * d, w - 1.5f * d, h - 1.5f * d);
-        c.drawRoundRect(box, 12 * d, 12 * d, bg);
-        c.drawRoundRect(box, 12 * d, 12 * d, edge);
+        float r = h / 2f;
+        box.set(0.75f * d, 0.75f * d, w - 0.75f * d, h - 0.75f * d);
+        bg.setColor(0xB30B0F14);
+        c.drawRoundRect(box, r, r, bg);
+        edge.setStrokeWidth(1f * d);
+        edge.setColor(0x33FFFFFF);
+        c.drawRoundRect(box, r, r, edge);
 
-        // FPS, colour coded
+        float cy = h / 2f + 4.5f * d;
+        float x = 14 * d;
+        // FPS
         big.setColor(fps < 0 ? 0xFFFFFFFF : fps >= 25 ? 0xFF4CD964 : fps >= 15 ? 0xFFFFB300 : 0xFFFF5252);
         String f = fps < 0 ? "--" : String.valueOf(Math.round(fps));
-        c.drawText(f, 14 * d, 40 * d, big);
-        c.drawText("FPS", 14 * d, 56 * d, label);
-
-        float x = 76 * d, bw = w - x - 14 * d;
-        meter(c, "CPU", cpuPct, null, x, 22 * d, bw);
-        meter(c, "GPU", gpuPct, gpuMhz > 0 ? gpuMhz + "MHz" : null, x, 48 * d, bw);
-
+        c.drawText(f, x, cy + 1.5f * d, big);
+        x += big.measureText(f) + 3 * d;
+        c.drawText("FPS", x, cy, label);
+        x += label.measureText("FPS") + 9 * d;
+        x = chip(c, "CPU", cpuPct < 0 ? "--" : cpuPct + "%", cpuPct, x, cy);
+        x = chip(c, "GPU", gpuPct < 0 ? "--" : gpuPct + "%", gpuPct, x, cy);
         String bat = (batPct < 0 ? "--" : batPct + "%") + (charging ? "+" : "")
-                + "  " + (Float.isNaN(batTemp) ? "--" : String.format(java.util.Locale.US, "%.1f", batTemp))
-                + "°C";
-        c.drawText("BAT", 14 * d, 80 * d, label);
-        float bwid = value.measureText(bat);
-        c.drawText(bat, w - 14 * d - bwid, 80 * d, value);
+                + " " + (Float.isNaN(batTemp) ? "--" : String.format(java.util.Locale.US, "%.0f", batTemp))
+                + "\u00B0";
+        chip(c, "BAT", bat, -1, x, cy);
+    }
+
+    private float chip(Canvas c, String name, String val, int pct, float x, float cy) {
+        bar.setColor(0x26FFFFFF);
+        c.drawRect(x - 5 * d, 8 * d, x - 4 * d, getHeight() - 8 * d, bar);
+        c.drawText(name, x, cy, label);
+        x += label.measureText(name) + 4 * d;
+        value.setColor(pct < 0 ? 0xFFFFFFFF : loadColor(pct));
+        c.drawText(val, x, cy, value);
+        return x + value.measureText(val) + 10 * d;
     }
 }

@@ -32,6 +32,13 @@
 #if defined(__ANDROID__)
 #include <SDL3/SDL_system.h>
 #include <jni.h>
+
+#include <fcntl.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <thread>
+#include <unistd.h>
+#include <vector>
 #endif
 
 #include "rottr_init.h"
@@ -228,5 +235,114 @@ extern "C" JNIEXPORT jfloat JNICALL Java_com_rottr_android_RottrActivity_nativeG
   last_frames = frames;
   last_time = now;
   return static_cast<jfloat>(fps);
+}
+
+// GPU busy % for the HUD. kgsl sysfs load nodes are blocked for apps on
+// this device (HUD showed n/a), so sample the KGSL memstore instead, the
+// approach Winlator Ludashi 5.0 / Bannerlator use: any client may map the
+// memstore read-only (KGSL_PROP_DEVICE_SHADOW); each context entry holds
+// start/end-of-pipe timestamps, start != end means work is on the GPU.
+// A 1 ms sampler thread turns that into a busy share. -1 when unavailable.
+namespace {
+struct KgslShadowProp {
+  unsigned long gpuaddr;
+  size_t size;
+  unsigned int flags;
+};
+struct KgslGetProperty {
+  unsigned int type;
+  void* value;
+  size_t sizebytes;
+};
+std::atomic<uint64_t> g_gpu_busy_samples{0};
+std::atomic<uint64_t> g_gpu_samples{0};
+std::atomic<int> g_gpu_sampler_state{0};  // 0 untried, 1 running, -1 unavailable
+
+void StartGpuSampler() {
+  int expected = 0;
+  if (!g_gpu_sampler_state.compare_exchange_strong(expected, 1)) {
+    return;
+  }
+  std::thread([] {
+    const int fd = open("/dev/kgsl-3d0", O_RDWR | O_CLOEXEC);
+    if (fd < 0) {
+      g_gpu_sampler_state.store(-1);
+      return;
+    }
+    KgslShadowProp shadow{};
+    KgslGetProperty prop{2 /*KGSL_PROP_DEVICE_SHADOW*/, &shadow, sizeof(shadow)};
+    constexpr unsigned long kIoctlGetProperty = _IOWR(0x09, 0x02, KgslGetProperty);
+    if (ioctl(fd, kIoctlGetProperty, &prop) != 0 || shadow.size == 0) {
+      close(fd);
+      g_gpu_sampler_state.store(-1);
+      return;
+    }
+    void* map = mmap(nullptr, shadow.size, PROT_READ, MAP_SHARED, fd,
+                     static_cast<off_t>(shadow.gpuaddr));
+    if (map == MAP_FAILED) {
+      close(fd);
+      g_gpu_sampler_state.store(-1);
+      return;
+    }
+    // Entries are 10 words; word 0 = start-of-pipe, word 2 = end-of-pipe.
+    // Ringbuffer entries sit at the end; context entries below them
+    // (hardware-scheduled gen8 kernels only write the context entries).
+    constexpr size_t kEntryWords = 10;
+    const size_t entries = shadow.size / (kEntryWords * sizeof(uint32_t));
+    if (entries < 8) {
+      g_gpu_sampler_state.store(-1);
+      return;
+    }
+    const auto* mem = static_cast<const volatile uint32_t*>(map);
+    const size_t first_ring = entries - 6;
+    std::vector<int> live;
+    int until_scan = 0;
+    for (;;) {
+      if (until_scan-- <= 0) {
+        live.clear();
+        for (size_t id = 1; id < entries && live.size() < 96; ++id) {
+          const volatile uint32_t* e = mem + id * kEntryWords;
+          if (e[0] != 0 || id >= first_ring) {
+            live.push_back(static_cast<int>(id));
+          }
+        }
+        until_scan = 200;
+      }
+      bool busy = false;
+      for (int id : live) {
+        const volatile uint32_t* e = mem + static_cast<size_t>(id) * kEntryWords;
+        if (e[0] != e[2]) {
+          busy = true;
+          break;
+        }
+      }
+      if (busy) {
+        g_gpu_busy_samples.fetch_add(1, std::memory_order_relaxed);
+      }
+      g_gpu_samples.fetch_add(1, std::memory_order_relaxed);
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+  }).detach();
+}
+}  // namespace
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_rottr_android_RottrActivity_nativeGpuBusyPercent(JNIEnv*, jclass) {
+  StartGpuSampler();
+  if (g_gpu_sampler_state.load() < 0) {
+    return -1;
+  }
+  static uint64_t last_busy = 0;
+  static uint64_t last_samples = 0;
+  const uint64_t busy = g_gpu_busy_samples.load(std::memory_order_relaxed);
+  const uint64_t samples = g_gpu_samples.load(std::memory_order_relaxed);
+  const uint64_t d_samples = samples - last_samples;
+  if (d_samples < 50) {
+    return -1;
+  }
+  const int pct = static_cast<int>((busy - last_busy) * 100 / d_samples);
+  last_busy = busy;
+  last_samples = samples;
+  return pct;
 }
 #endif
