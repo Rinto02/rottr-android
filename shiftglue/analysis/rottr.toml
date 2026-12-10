@@ -2,3 +2,7 @@
 [functions]
 # Tail-called from 0x82C22B14; ends with blr at 0x82C212AC (0x70 bytes).
 0x82C21240 = { size = 0x70 }
+# Indirect-called alternate entry inside sub_823E7708 (device crash
+# 2026-12-10: indirect.unregistered target=0x823E7730 lr=0x823E64A0);
+# runs to the next function at 0x823E7788 (0x58 bytes).
+0x823E7730 = { size = 0x58 }
