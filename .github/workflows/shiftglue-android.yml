@@ -91,6 +91,8 @@ jobs:
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-notify.patch"
           # Diagnostic: sampled POLL logs for auto-save wait candidates.
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-poll.patch"
+          # Diagnostic: log size/range of failed heap allocations.
+          git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-memlog.patch"
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-overlapped.patch"
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-overlapped-poll.patch"
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-kernel-parity.patch"

@@ -1,0 +1,38 @@
+--- a/src/system/xmemory.cpp
++++ b/src/system/xmemory.cpp
+@@ -1571,7 +1571,7 @@
+   low_address = std::max(heap_base_, rex::align(low_address, alignment));
+   high_address = std::min(heap_base_ + (heap_size_ - 1), rex::align(high_address, alignment));
+   if (high_address < low_address) {
+-    REXSYS_ERROR("BaseHeap::Alloc invalid requested range");
++    REXSYS_ERROR("BaseHeap::Alloc invalid requested range heap={:08X} low={:08X} high={:08X} size={:X} align={:X}", heap_base_, low_address, high_address, size, alignment);
+     return false;
+   }
+   uint32_t low_page_number = (low_address - heap_base_) >> page_size_shift_;
+@@ -1674,7 +1674,7 @@
+   }
+   if (start_page_number == UINT_MAX || end_page_number == UINT_MAX) {
+     // Out of memory.
+-    REXSYS_ERROR("BaseHeap::Alloc failed to find contiguous range");
++    REXSYS_ERROR("BaseHeap::Alloc failed to find contiguous range heap={:08X} low={:08X} high={:08X} size={:X} pages={} align={:X}", heap_base_, low_address, high_address, size, page_count, alignment);
+     assert_always("Heap exhausted!");
+     return false;
+   }
+@@ -2118,7 +2118,7 @@
+   uint32_t parent_address;
+   if (!parent_heap_->AllocRange(parent_heap_start, parent_heap_end, size, alignment,
+                                 allocation_type, protect, top_down, &parent_address)) {
+-    REXSYS_ERROR("PhysicalHeap::Alloc unable to alloc physical memory in parent heap");
++    REXSYS_ERROR("PhysicalHeap::Alloc unable to alloc physical memory in parent heap heap={:08X} size={:X} align={:X} type={:X}", heap_base_, size, alignment, allocation_type);
+     return false;
+   }
+ 
+@@ -2189,7 +2189,7 @@
+   uint32_t parent_address;
+   if (!parent_heap_->AllocRange(parent_low_address, parent_high_address, size, alignment,
+                                 allocation_type, protect, top_down, &parent_address)) {
+-    REXSYS_ERROR("PhysicalHeap::Alloc unable to alloc physical memory in parent heap");
++    REXSYS_ERROR("PhysicalHeap::Alloc unable to alloc physical memory in parent heap (range) heap={:08X} low={:08X} high={:08X} size={:X} align={:X}", heap_base_, low_address, high_address, size, alignment);
+     return false;
+   }
+ 

@@ -180,7 +180,7 @@ final class RottrConfig {
         // Texture/memory coherency options stay at the SDK defaults (on): turning
         // them off left streamed textures stale (menu/3D scene showed flat colors
         // while text rendered).
-        s.append("gpu_record_thread = true\n");
+        s.append("gpu_record_thread = false\n");
         s.append("fh1_async_readbacks = true\n");
         s.append("fh1_fold_clears = false\n");
         s.append("fh1_skip_draws_without_effect = false\n");
@@ -206,7 +206,7 @@ final class RottrConfig {
         }
         s.append("texture_cache_memory_limit_soft = ").append(soft).append('\n');
         s.append("texture_cache_memory_limit_hard = ").append(hard).append('\n');
-        s.append("vulkan_sparse_shared_memory = ").append(p.getBoolean("sparse_mem", true)).append('\n');
+        s.append("vulkan_sparse_shared_memory = ").append(p.getBoolean("sparse_mem", false)).append('\n');
         s.append("vulkan_dynamic_rendering = ").append(p.getBoolean("dyn_render", true)).append('\n');
         // Custom GPU driver: folder name under files/driver (host sets
         // REX_ANDROID_DRIVERS_DIR), empty = system driver.
