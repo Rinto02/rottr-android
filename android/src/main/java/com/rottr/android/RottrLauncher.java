@@ -187,6 +187,7 @@ public class RottrLauncher extends Activity {
                 v -> requestAllFiles()));
 
         l.addView(section("GRAPHICS"));
+        ensureBundledDriver();
         View drv = row("Custom GPU driver", driverLabel(), v -> driverDialog());
         driverSub = (TextView) ((LinearLayout) drv).getChildAt(1);
         l.addView(drv);
@@ -407,6 +408,58 @@ public class RottrLauncher extends Activity {
         return d;
     }
 
+    // Bundled Turnip Gen8 V38 (StevenMXZ Adreno-Tools-Drivers v27.0.0-R1,
+    // Mesa/freedesktop, for Adreno 840/830/829/825/810). Extracted once
+    // into files/driver so the SDK adrenotools loader can use it, and
+    // auto-selected on known Adreno 8xx SoCs until the user picks a
+    // driver themselves.
+    private static final String BUNDLED_DRIVER = "Turnip_Gen8_V38";
+
+    private boolean isAdreno8xxSoc() {
+        String soc = "";
+        try { soc = android.os.Build.SOC_MODEL; } catch (Throwable t) { }
+        if (soc == null) soc = "";
+        soc = soc.toUpperCase(java.util.Locale.US);
+        return soc.contains("SM8750") || soc.contains("SM8735")
+                || soc.contains("SM8850") || soc.contains("SM8845")
+                || soc.contains("SM7750") || soc.contains("SM7635");
+    }
+
+    private void ensureBundledDriver() {
+        try {
+            File dest = new File(driversDir(), BUNDLED_DRIVER);
+            if (!new File(dest, "libvulkan_freedreno.so").exists()) {
+                dest.mkdirs();
+                try (java.io.InputStream in = getAssets().open(
+                        "drivers/" + BUNDLED_DRIVER + ".zip");
+                     java.util.zip.ZipInputStream zip =
+                             new java.util.zip.ZipInputStream(in)) {
+                    java.util.zip.ZipEntry e;
+                    byte[] buf = new byte[65536];
+                    while ((e = zip.getNextEntry()) != null) {
+                        String name = new File(e.getName()).getName();
+                        if (name.isEmpty()) continue;
+                        try (java.io.FileOutputStream out =
+                                     new java.io.FileOutputStream(new File(dest, name))) {
+                            int n;
+                            while ((n = zip.read(buf)) > 0) out.write(buf, 0, n);
+                        }
+                    }
+                }
+            }
+            if (!prefs.getBoolean("driver_chosen", false)
+                    && prefs.getString("custom_driver", "").isEmpty()
+                    && isAdreno8xxSoc()
+                    && new File(dest, "libvulkan_freedreno.so").exists()) {
+                prefs.edit().putString("custom_driver", BUNDLED_DRIVER)
+                        .putString("custom_driver_lib", "libvulkan_freedreno.so")
+                        .commit();
+            }
+        } catch (Throwable t) {
+            // Bundled driver is best-effort; system driver still works.
+        }
+    }
+
     private String driverLabel() {
         String d = prefs.getString("custom_driver", "");
         return d.isEmpty() ? "System driver (tap to install or choose a custom one)"
@@ -429,13 +482,13 @@ public class RottrLauncher extends Activity {
         java.util.List<String> items = new java.util.ArrayList<>();
         items.add("Use system driver");
         items.add("Install driver file (.zip or .so)...");
-        for (String n : names) items.add("Use: " + n);
+        for (String n : names) items.add("Use: " + n + (n.equals(BUNDLED_DRIVER) ? " (recommended for Adreno 8xx)" : ""));
         for (String n : names) items.add("Delete: " + n);
         new AlertDialog.Builder(this)
                 .setTitle("Custom GPU driver")
                 .setItems(items.toArray(new String[0]), (dlg, which) -> {
                     if (which == 0) {
-                        prefs.edit().putString("custom_driver", "").putString("custom_driver_lib", "").commit();
+                        prefs.edit().putString("custom_driver", "").putString("custom_driver_lib", "").putBoolean("driver_chosen", true).commit();
                         refreshDriverLabel();
                     } else if (which == 1) {
                         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -453,7 +506,7 @@ public class RottrLauncher extends Activity {
                             Toast.makeText(this, "Driver folder has no .so library", Toast.LENGTH_LONG).show();
                             return;
                         }
-                        prefs.edit().putString("custom_driver", n).putString("custom_driver_lib", lib).commit();
+                        prefs.edit().putString("custom_driver", n).putString("custom_driver_lib", lib).putBoolean("driver_chosen", true).commit();
                         refreshDriverLabel();
                         Toast.makeText(this, "Selected. If the game fails to start, choose the system driver again.",
                                 Toast.LENGTH_LONG).show();

@@ -68,11 +68,14 @@ sed -e 's/package="com.rottr.android"/package="com.rottr.android.sg"/' \
 grep -q 'package="com.rottr.android.sg"' "$out/AndroidManifest.xml"
 
 "$aapt2" compile --dir "$here/src/main/res" -o "$out/res.zip"
+assets_arg=""
+[ -d "$here/src/main/assets" ] && assets_arg="-A $here/src/main/assets"
 "$aapt2" link -o "$out/base.apk" -I "$link_jar" \
   --manifest "$out/AndroidManifest.xml" \
   --min-sdk-version "$min_sdk" --target-sdk-version "$target_sdk" \
   --compile-sdk-version-code "$compile_sdk" \
   --version-code 4 --version-name 0.4-sg \
+  $assets_arg \
   "$out/res.zip"
 
 # Java: ROTTR launcher/activity + SDL3 glue from the SDK tree when provided.
