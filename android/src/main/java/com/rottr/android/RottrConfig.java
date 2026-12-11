@@ -163,7 +163,7 @@ final class RottrConfig {
         // matches the single-sampled executor, so it rebuilt every GPU
         // component every frame (~920 ms/frame in the run 7 device log,
         // 1-5 FPS). the ROTTR engine sets it false.
-        // The FH1 native executor is tuned for Forza: on ROTTR it skips
+        // The FH1 native executor is tuned for another title: on ROTTR it skips
         // tens of thousands of resolves (resolve_dest_array/format) and
         // the presented frame stays stuck/glitching while the game runs
         // behind it (menu sounds, 3300 draws/frame). Use the generic
