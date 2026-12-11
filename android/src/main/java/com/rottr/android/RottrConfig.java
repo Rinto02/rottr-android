@@ -189,7 +189,7 @@ final class RottrConfig {
         s.append("vulkan_small_texture_copy_views = false\n");
         s.append("fh1_readback_small_float_resolves = false\n");
         s.append("swap_post_effect_scene_only = false\n");
-        s.append("execute_unclipped_draw_vs_on_cpu = false\n");
+        s.append("execute_unclipped_draw_vs_on_cpu = true\n");
         s.append("force_convert_quad_lists_to_triangle_lists = false\n");
         s.append("occlusion_query_enable = ").append(true).append('\n');
         String tier = "auto";
@@ -205,11 +205,44 @@ final class RottrConfig {
         }
         s.append("texture_cache_memory_limit_soft = ").append(soft).append('\n');
         s.append("texture_cache_memory_limit_hard = ").append(hard).append('\n');
-        s.append("vulkan_sparse_shared_memory = ").append(false).append('\n');
+        s.append("vulkan_sparse_shared_memory = ").append(true).append('\n');
         s.append("vulkan_dynamic_rendering = ").append(true).append('\n');
         // Custom GPU driver: folder name under files/driver (host sets
         // REX_ANDROID_DRIVERS_DIR), empty = system driver.
         s.append("android_gpu_driver = ").append(q(p.getString("custom_driver", ""))).append('\n');
+        // XenDroid+ (Xenia) ROTTR profile mapped to ShiftGlue cvars,
+        // hardcoded: native port, not an emulator settings dump.
+        // GPU clocks / presentation
+        s.append("android_gpu_turbo = true\n");
+        s.append("vulkan_allow_present_mode_fifo_relaxed = true\n");
+        s.append("vulkan_allow_present_mode_immediate = false\n");
+        s.append("vulkan_allow_present_mode_mailbox = false\n");
+        // Render-target / EDRAM correctness
+        s.append("native_2x_msaa = true\n");
+        s.append("snorm16_render_target_full_range = true\n");
+        s.append("non_seamless_cube_map = true\n");
+        s.append("half_pixel_offset = true\n");
+        s.append("depth_transfer_not_equal_test = true\n");
+        s.append("depth_float24_round = false\n");
+        s.append("gpu_allow_invalid_fetch_constants = true\n");
+        s.append("execute_unclipped_draw_vs_on_cpu_for_psi_render_backend = true\n");
+        s.append("execute_unclipped_draw_vs_on_cpu_with_scissor = false\n");
+        s.append("force_convert_quad_lists_to_triangle_lists = false\n");
+        s.append("force_convert_triangle_fans_to_lists = false\n");
+        s.append("clear_memory_page_state = false\n");
+        // Kernel / threading / timing
+        s.append("ignore_thread_affinities = true\n");
+        s.append("ignore_thread_priorities = true\n");
+        s.append("high_resolution_timer_waits = true\n");
+        s.append("guide_button = true\n");
+        s.append("headless = true\n");
+        s.append("protect_zero = true\n");
+        s.append("writable_executable_memory = true\n");
+        s.append("scribble_heap = false\n");
+        s.append("clock_no_scaling = false\n");
+        s.append("clock_source_raw = false\n");
+        s.append("store_shaders = true\n");
+        s.append("xex_apply_patches = true\n");
         s.append("audio_mute = ").append(!p.getBoolean("sound", true)).append('\n');
         s.append("mnk_mode = true\n");
         s.append("fullscreen = true\n");
