@@ -227,9 +227,7 @@ final class RottrConfig {
         s.append("gpu_allow_invalid_fetch_constants = true\n");
         s.append("execute_unclipped_draw_vs_on_cpu_for_psi_render_backend = true\n");
         s.append("execute_unclipped_draw_vs_on_cpu_with_scissor = false\n");
-        s.append("force_convert_quad_lists_to_triangle_lists = false\n");
         s.append("force_convert_triangle_fans_to_lists = false\n");
-        s.append("clear_memory_page_state = false\n");
         // Kernel / threading / timing
         s.append("ignore_thread_affinities = true\n");
         s.append("ignore_thread_priorities = true\n");
