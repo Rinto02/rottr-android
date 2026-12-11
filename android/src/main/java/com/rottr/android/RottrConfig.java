@@ -52,7 +52,7 @@ final class RottrConfig {
         put(s, "gpu.driver", q("vulkan"));
         String rt = p.getString("rt_path", "fbo");
         if (!rt.equals("auto")) put(s, "gpu.vulkan.render_target_path", q(rt));
-        String rr = "fast";  // scene resolve readback for post chain
+        String rr = p.getString("resolve_readback", "fast");
         put(s, "gpu.xenos.readback_resolve", q(rr));
         put(s, "gpu.vulkan.readback_resolve", String.valueOf(!rr.equals("none")));
         put(s, "gpu.xenos.direct_host_resolve", String.valueOf(p.getBoolean("direct_resolve", true)));
@@ -125,15 +125,15 @@ final class RottrConfig {
         String iso = p.getString("iso_path", "");
         if (!iso.isEmpty()) s.append("game_data_root = ").append(q(iso)).append('\n');
         s.append("gpu_backend = \"vulkan\"\n");
-        // Scene renders flat purple/red on fbo path; let SDK choose (auto).
-        String rt = "auto";
-        String rr = "fast";  // scene resolve readback for post chain
+        String rt = p.getString("rt_path", "auto");
+        if (!rt.equals("auto")) s.append("render_target_path_vulkan = ").append(q(rt)).append('\n');
+        String rr = p.getString("resolve_readback", "fast");
         s.append("readback_resolve = ").append(q(rr)).append('\n');
         s.append("vulkan_readback_resolve = ").append(!rr.equals("none")).append('\n');
         // Color test: UNORM16 gamma targets gave purple/green-shifted
         // backgrounds on ROTTR; use sRGB gamma targets instead.
         s.append("gamma_render_target_as_unorm16 = ")
-                .append(false).append('\n');
+                .append(p.getBoolean("gamma_unorm16", false)).append('\n');
         String res = p.getString("resolution", "1280x720");
         String[] wh = res.split("x");
         if (wh.length == 2) {
@@ -156,7 +156,7 @@ final class RottrConfig {
         // the whole frame is never presented (device run 6: audio + menu,
         // black screen, 0 presented FPS). Default off here too.
         s.append("async_shader_compilation = ")
-                .append(false).append('\n');
+                .append(p.getBoolean("async_shader", false)).append('\n');
         s.append("vulkan_async_skip_incomplete_frames = false\n");
         s.append("fh1_async_specialized_passes = false\n");
         // ROTTR engine built-in defaults,
@@ -195,7 +195,7 @@ final class RottrConfig {
         s.append("swap_post_effect_scene_only = false\n");
         s.append("execute_unclipped_draw_vs_on_cpu = true\n");
         s.append("force_convert_quad_lists_to_triangle_lists = false\n");
-        s.append("occlusion_query_enable = ").append(true).append('\n');
+        s.append("occlusion_query_enable = ").append(p.getBoolean("occlusion", true)).append('\n');
         String tier = "auto";
         if (tier.equals("auto")) {
             tier = ramMb >= 10000 ? "max" : ramMb >= 7000 ? "high" : ramMb >= 5000 ? "balanced" : "low";
@@ -209,20 +209,20 @@ final class RottrConfig {
         }
         s.append("texture_cache_memory_limit_soft = ").append(soft).append('\n');
         s.append("texture_cache_memory_limit_hard = ").append(hard).append('\n');
-        s.append("vulkan_sparse_shared_memory = ").append(true).append('\n');
-        s.append("vulkan_dynamic_rendering = ").append(true).append('\n');
+        s.append("vulkan_sparse_shared_memory = ").append(p.getBoolean("sparse_mem", true)).append('\n');
+        s.append("vulkan_dynamic_rendering = ").append(p.getBoolean("dyn_render", true)).append('\n');
         // Custom GPU driver: folder name under files/driver (host sets
         // REX_ANDROID_DRIVERS_DIR), empty = system driver.
         s.append("android_gpu_driver = ").append(q(p.getString("custom_driver", ""))).append('\n');
         // XenDroid+ (Xenia) ROTTR profile mapped to ShiftGlue cvars,
         // hardcoded: native port, not an emulator settings dump.
         // GPU clocks / presentation
-        s.append("android_gpu_turbo = true\n");
+        s.append("android_gpu_turbo = ").append(p.getBoolean("gpu_turbo", true)).append('\n');
         s.append("vulkan_allow_present_mode_fifo_relaxed = true\n");
         s.append("vulkan_allow_present_mode_immediate = false\n");
         s.append("vulkan_allow_present_mode_mailbox = false\n");
         // Render-target / EDRAM correctness
-        s.append("native_2x_msaa = false\n");  // FPS: GPU-bound, drop MSAA cost
+        s.append("native_2x_msaa = ").append(p.getBoolean("native_msaa", false)).append('\n');
         s.append("snorm16_render_target_full_range = true\n");
         s.append("non_seamless_cube_map = true\n");
         s.append("half_pixel_offset = true\n");

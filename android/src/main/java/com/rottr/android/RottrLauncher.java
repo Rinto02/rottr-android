@@ -206,7 +206,20 @@ public class RottrLauncher extends Activity {
                 new String[] {"Off", "2x", "4x", "8x"}, new String[] {"0", "2", "3", "4"}));
         l.addView(choice("Frame limit", "frame_limit", "0",
                 new String[] {"No limit", "30 FPS", "60 FPS"}, new String[] {"0", "30", "60"}));
-        l.addView(toggle("VSync", "Wait for display refresh", "vsync", true));
+        l.addView(toggle("VSync", "Wait for display refresh", "vsync", false));
+        // XenDroid graphics features that map to ROTTR engine cvars.
+        l.addView(choice("Resolve readback", "resolve_readback", "fast",
+                new String[] {"None (fastest, may break scene)", "Fast", "Full (slowest, most correct)"},
+                new String[] {"none", "fast", "full"}));
+        l.addView(toggle("Gamma target UNORM16", "Off = sRGB gamma targets (color test)",
+                "gamma_unorm16", false));
+        l.addView(toggle("Async shader compilation", "Smoother loading, may skip draws",
+                "async_shader", false));
+        l.addView(toggle("Sparse shared memory", "XenDroid default on", "sparse_mem", true));
+        l.addView(toggle("Dynamic rendering", "Vulkan dynamic rendering path", "dyn_render", true));
+        l.addView(toggle("Occlusion queries", "Host occlusion queries", "occlusion", true));
+        l.addView(toggle("Native 2x MSAA", "Better edges, heavy GPU cost", "native_msaa", false));
+        l.addView(toggle("GPU turbo clocks", "Force max GPU clocks", "gpu_turbo", true));
 
         l.addView(section("CONTROLS & AUDIO"));
         l.addView(toggle("On-screen controls", "Touch gamepad (digital sticks). Off if you use a controller",
