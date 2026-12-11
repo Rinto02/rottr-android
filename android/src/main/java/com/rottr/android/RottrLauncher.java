@@ -204,8 +204,8 @@ public class RottrLauncher extends Activity {
                 new String[] {"Off", "FXAA", "FXAA extreme"}, new String[] {"none", "fxaa", "fxaa_extreme"}));
         l.addView(choice("Anisotropic filtering", "aniso", "3",
                 new String[] {"Off", "2x", "4x", "8x"}, new String[] {"0", "2", "3", "4"}));
-        l.addView(choice("Frame limit", "frame_limit", "0",
-                new String[] {"No limit", "30 FPS", "60 FPS"}, new String[] {"0", "30", "60"}));
+        l.addView(choice("Frame limit (smoothing)", "frame_limit", "30",
+                new String[] {"30 FPS smooth (recommended)", "40 FPS", "60 FPS", "No limit"}, new String[] {"30", "40", "60", "0"}));
         l.addView(toggle("VSync", "Wait for display refresh", "vsync", false));
         // XenDroid graphics features that map to ROTTR engine cvars.
         l.addView(choice("Resolve readback", "resolve_readback", "fast",
@@ -214,7 +214,7 @@ public class RottrLauncher extends Activity {
         l.addView(toggle("Gamma target UNORM16", "Off = sRGB gamma targets (color test)",
                 "gamma_unorm16", false));
         l.addView(toggle("Async shader compilation", "Smoother loading, may skip draws",
-                "async_shader", false));
+                "async_shader", true));
         l.addView(toggle("Sparse shared memory", "XenDroid default on", "sparse_mem", true));
         l.addView(toggle("Dynamic rendering", "Vulkan dynamic rendering path", "dyn_render", true));
         l.addView(toggle("Occlusion queries", "Host occlusion queries", "occlusion", true));

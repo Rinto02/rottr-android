@@ -68,7 +68,7 @@ final class RottrConfig {
         put(s, "gpu.resolution_scale_y", String.valueOf(scale));
         put(s, "gpu.vsync", String.valueOf(p.getBoolean("vsync", true)));
         put(s, "gpu.frame_limit", String.format(Locale.US, "%.1f",
-                Double.parseDouble(p.getString("frame_limit", "0"))));
+                Double.parseDouble(p.getString("frame_limit", "30"))));
         put(s, "gpu.xenos.swap_post_effect", q(p.getString("aa", "none")));
         put(s, "gpu.anisotropic_override", p.getString("aniso", "3"));
 
@@ -146,7 +146,7 @@ final class RottrConfig {
         s.append("android_allow_resolution_scale = ").append(scale > 1).append('\n');
         // FPS: disable the present cap.
         s.append("vsync = ").append(false).append('\n');
-        int frameLimit = (int) Math.round(Double.parseDouble(p.getString("frame_limit", "0")));
+        int frameLimit = (int) Math.round(Double.parseDouble(p.getString("frame_limit", "30")));
         s.append("host_present_fps_limit = ").append(frameLimit).append('\n');
         s.append("swap_post_effect = ").append(q(p.getString("aa", "none"))).append('\n');
         // FPS: use the minimum anisotropic filtering level.
@@ -156,7 +156,7 @@ final class RottrConfig {
         // the whole frame is never presented (device run 6: audio + menu,
         // black screen, 0 presented FPS). Default off here too.
         s.append("async_shader_compilation = ")
-                .append(p.getBoolean("async_shader", false)).append('\n');
+                .append(p.getBoolean("async_shader", true)).append('\n');
         s.append("vulkan_async_skip_incomplete_frames = false\n");
         s.append("fh1_async_specialized_passes = false\n");
         // ROTTR engine built-in defaults,
@@ -220,7 +220,6 @@ final class RottrConfig {
         s.append("android_gpu_turbo = ").append(p.getBoolean("gpu_turbo", true)).append('\n');
         s.append("vulkan_allow_present_mode_fifo_relaxed = true\n");
         s.append("vulkan_allow_present_mode_immediate = false\n");
-        s.append("vulkan_allow_present_mode_mailbox = false\n");
         // Render-target / EDRAM correctness
         s.append("native_2x_msaa = ").append(p.getBoolean("native_msaa", false)).append('\n');
         s.append("snorm16_render_target_full_range = true\n");
@@ -250,7 +249,8 @@ final class RottrConfig {
         s.append("vulkan_async_submission = true\n");
         s.append("gpu_async_fence_completion = true\n");
         s.append("vulkan_pipeline_prewarm_background = true\n");
-        s.append("host_present_sleep_spin = false\n");
+        s.append("host_present_sleep_spin = true\n");  // smooth present pacing
+        s.append("vulkan_allow_present_mode_mailbox = true\n");
         s.append("fh1_msaa_2x = false\n");
         s.append("audio_mute = ").append(!p.getBoolean("sound", true)).append('\n');
         s.append("mnk_mode = true\n");
