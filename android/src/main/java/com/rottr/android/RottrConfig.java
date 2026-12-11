@@ -177,7 +177,9 @@ final class RottrConfig {
         // local profile, not Xbox Live sign-in, to avoid unsupported XAuth checks.
         s.append("xam_report_live_signin = false\n");
         s.append("fh1_msaa_single_sample = false\n");
-        s.append("clear_memory_page_state = false\n");
+        // Texture/memory coherency options stay at the SDK defaults (on): turning
+        // them off left streamed textures stale (menu/3D scene showed flat colors
+        // while text rendered).
         s.append("gpu_record_thread = true\n");
         s.append("fh1_async_readbacks = true\n");
         s.append("fh1_fold_clears = false\n");
@@ -186,12 +188,6 @@ final class RottrConfig {
         s.append("fh1_direct_resolve_outdated = false\n");
         s.append("fh1_stable_alpha_to_coverage = false\n");
         s.append("fh1_native_stencil_export = false\n");
-        s.append("texture_band_reloads = false\n");
-        s.append("texture_layer_reloads = false\n");
-        s.append("texture_selective_binding_reset = false\n");
-        s.append("texture_cache_memory_budget_limits = false\n");
-        s.append("vulkan_texture_load_compute_copy = false\n");
-        s.append("vulkan_small_texture_copy_views = false\n");
         s.append("fh1_readback_small_float_resolves = false\n");
         s.append("swap_post_effect_scene_only = false\n");
         s.append("execute_unclipped_draw_vs_on_cpu = true\n");
