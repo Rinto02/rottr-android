@@ -52,7 +52,7 @@ final class RottrConfig {
         put(s, "gpu.driver", q("vulkan"));
         String rt = p.getString("rt_path", "fbo");
         if (!rt.equals("auto")) put(s, "gpu.vulkan.render_target_path", q(rt));
-        String rr = "none";
+        String rr = "fast";  // scene resolve readback for post chain
         put(s, "gpu.xenos.readback_resolve", q(rr));
         put(s, "gpu.vulkan.readback_resolve", String.valueOf(!rr.equals("none")));
         put(s, "gpu.xenos.direct_host_resolve", String.valueOf(p.getBoolean("direct_resolve", true)));
@@ -125,9 +125,9 @@ final class RottrConfig {
         String iso = p.getString("iso_path", "");
         if (!iso.isEmpty()) s.append("game_data_root = ").append(q(iso)).append('\n');
         s.append("gpu_backend = \"vulkan\"\n");
-        String rt = p.getString("rt_path", "fbo");
-        if (!rt.equals("auto")) s.append("render_target_path_vulkan = ").append(q(rt)).append('\n');
-        String rr = "none";
+        // Scene renders flat purple/red on fbo path; let SDK choose (auto).
+        String rt = "auto";
+        String rr = "fast";  // scene resolve readback for post chain
         s.append("readback_resolve = ").append(q(rr)).append('\n');
         s.append("vulkan_readback_resolve = ").append(!rr.equals("none")).append('\n');
         // Color test: UNORM16 gamma targets gave purple/green-shifted
