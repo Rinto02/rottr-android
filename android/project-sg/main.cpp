@@ -195,7 +195,11 @@ class RottrApp final : public rex::ReXApp {
     const char* internal = SDL_GetAndroidInternalStoragePath();
     const std::filesystem::path files = internal ? internal : kGameFolder;
     paths.config_path = files / "rottr.toml";
-    paths.user_data_root = files / "user";
+    // Saves/profile content on shared storage (ROTTR/user) so the
+    // guest save setup is visible and not hidden in app-private
+    // storage; the auto-save wait may involve save creation failing
+    // or being undiscoverable there.
+    paths.user_data_root = std::filesystem::path(kGameFolder) / "user";
     paths.cache_root = files / "cache";
     paths.metadata_root = files / "metadata";
     // update_data_root is resolved below, after game_data_root.
@@ -236,6 +240,23 @@ class RottrApp final : public rex::ReXApp {
     std::filesystem::create_directories(paths.user_data_root, ec);
     std::filesystem::create_directories(paths.cache_root, ec);
     std::filesystem::create_directories(paths.metadata_root, ec);
+    // Pre-create the Xbox content layout for this title and verify
+    // writability, logging the result for the auto-save diagnosis.
+    {
+      const std::filesystem::path content =
+          paths.user_data_root / "Content" / "0000000000000000" /
+          "53510823" / "00000001";
+      std::filesystem::create_directories(content, ec);
+      const std::filesystem::path probe = paths.user_data_root / ".write_test";
+      bool writable = false;
+      if (FILE* f = std::fopen(probe.string().c_str(), "wb")) {
+        writable = std::fwrite("ok", 1, 2, f) == 2;
+        std::fclose(f);
+        std::filesystem::remove(probe, ec);
+      }
+      std::fprintf(stderr, "ROTTR user_data_root=%s writable=%d\n",
+                   paths.user_data_root.string().c_str(), writable ? 1 : 0);
+    }
     SyncShaderCache(paths.cache_root);
 #else
     (void)paths;

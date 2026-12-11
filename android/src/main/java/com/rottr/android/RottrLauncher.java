@@ -408,12 +408,12 @@ public class RottrLauncher extends Activity {
         return d;
     }
 
-    // Bundled Turnip Gen8 V38 (StevenMXZ Adreno-Tools-Drivers v27.0.0-R1,
+    // Bundled Turnip v27.0.0-R3 / V40 (StevenMXZ Adreno-Tools-Drivers,
     // Mesa/freedesktop, for Adreno 840/830/829/825/810). Extracted once
     // into files/driver so the SDK adrenotools loader can use it, and
     // auto-selected on known Adreno 8xx SoCs until the user picks a
     // driver themselves.
-    private static final String BUNDLED_DRIVER = "Turnip_Gen8_V38";
+    private static final String BUNDLED_DRIVER = "Turnip_v27.0.0-R3";
 
     private boolean isAdreno8xxSoc() {
         String soc = "";
@@ -448,7 +448,8 @@ public class RottrLauncher extends Activity {
                 }
             }
             if (!prefs.getBoolean("driver_chosen", false)
-                    && prefs.getString("custom_driver", "").isEmpty()
+                    && (prefs.getString("custom_driver", "").isEmpty()
+                        || prefs.getString("custom_driver", "").equals("Turnip_Gen8_V38"))
                     && isAdreno8xxSoc()
                     && new File(dest, "libvulkan_freedreno.so").exists()) {
                 prefs.edit().putString("custom_driver", BUNDLED_DRIVER)
