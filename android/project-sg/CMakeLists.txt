@@ -41,7 +41,7 @@ if(ANDROID)
     "$<$<COMPILE_LANGUAGE:CXX>:-Xclang>"
     "$<$<COMPILE_LANGUAGE:CXX>:-fno-pch-timestamp>")
   set(REXGLUE_ARM64_MARCH armv8.2-a)
-  add_compile_definitions(REXGLUE_ENABLE_PERF_COUNTERS REX_PHYSICAL_HEAP_4K_PAGES=1)
+  add_compile_definitions(REXGLUE_ENABLE_PERF_COUNTERS REX_PHYSICAL_HEAP_4K_PAGES=1 REXGLUE_TRACE_IMPORTS=1)
 endif()
 
 # Keep SDK artifacts inside this build tree.
