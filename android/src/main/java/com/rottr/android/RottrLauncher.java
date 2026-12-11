@@ -208,7 +208,7 @@ public class RottrLauncher extends Activity {
                 new String[] {"No limit", "30 FPS smooth", "40 FPS", "60 FPS"}, new String[] {"0", "30", "40", "60"}));
         l.addView(toggle("VSync", "Wait for display refresh", "vsync", false));
         // XenDroid graphics features that map to ROTTR engine cvars.
-        l.addView(choice("Resolve readback", "resolve_readback", "none",
+        l.addView(choice("Resolve readback", "resolve_readback", "fast",
                 new String[] {"None (fastest, may break scene)", "Fast", "Full (slowest, most correct)"},
                 new String[] {"none", "fast", "full"}));
         l.addView(toggle("Gamma target UNORM16", "Off = sRGB gamma targets (color test)",

@@ -127,7 +127,7 @@ final class RottrConfig {
         s.append("gpu_backend = \"vulkan\"\n");
         String rt = p.getString("rt_path", "fbo");
         if (!rt.equals("auto")) s.append("render_target_path_vulkan = ").append(q(rt)).append('\n');
-        String rr = p.getString("resolve_readback", "none");
+        String rr = p.getString("resolve_readback", "fast");
         s.append("readback_resolve = ").append(q(rr)).append('\n');
         s.append("vulkan_readback_resolve = ").append(!rr.equals("none")).append('\n');
         // Color test: UNORM16 gamma targets gave purple/green-shifted
