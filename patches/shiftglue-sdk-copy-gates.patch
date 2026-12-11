@@ -1,0 +1,144 @@
+diff --git a/src/graphics/util/draw.cpp b/src/graphics/util/draw.cpp
+index 023699e9..02b79cb6 100644
+--- a/src/graphics/util/draw.cpp
++++ b/src/graphics/util/draw.cpp
+@@ -42,6 +42,19 @@ REXCVAR_DEFINE_BOOL(resolve_resolution_scale_fill_half_pixel_offset, true, "GPU"
+ //     "is necessary for certain games to display the scene graphics).",
+ //     "GPU");
+ 
++// Ported from Xenia (XenDroid) draw_util.cc resolve gates.
++REXCVAR_DEFINE_BOOL(resolve_check_number_format, true, "GPU",
++                    "Require the destination number format to match before using fast color "
++                    "resolves; signed/integer destinations use the full resolve shader");
++
++REXCVAR_DEFINE_BOOL(resolve_copy_dest_number_packing, false, "GPU",
++                    "Pack full-resolve fixed destinations according to copy_dest_number "
++                    "instead of forcing an unsigned repeating fraction");
++
++REXCVAR_DEFINE_BOOL(gamma_decode_pwl_resolve, true, "GPU",
++                    "Force full shader resolves for 8_8_8_8_GAMMA color sources instead of "
++                    "raw fast copies");
++
+ REXCVAR_DEFINE_BOOL(fm4_manufacturer_carousel_wide, false, "GPU",
+                     "Preserve the screen-edge insets of the FM4 manufacturer carousel under Hor+")
+     .lifecycle(rex::cvar::Lifecycle::kHotReload);
+@@ -1020,24 +1033,27 @@ bool GetResolveInfo(const RegisterFile& regs, const memory::Memory& memory,
+     dest_format = DepthRenderTargetToTextureFormat(rb_depth_info.depth_format);
+   } else {
+     dest_format = xenos::TextureFormat(rb_copy_dest_info.copy_dest_format);
+-    // For development feedback - not much known about these formats currently.
+-    xenos::TextureFormat dest_closest_format;
++    // Normalize to the closest format the resolve shaders understand, as in
++    // Xenia: actually assign it, so extent calculation, FormatInfo and the
++    // copy_dest_format passed to the shader all use the normalized format
++    // (previously dest_closest_format was computed but never assigned).
++    const xenos::TextureFormat dest_format_requested = dest_format;
+     switch (dest_format) {
+       case xenos::TextureFormat::k_8_A:
+       case xenos::TextureFormat::k_8_B:
+-        dest_closest_format = xenos::TextureFormat::k_8;
++        dest_format = xenos::TextureFormat::k_8;
+         break;
+       case xenos::TextureFormat::k_8_8_8_8_A:
+-        dest_closest_format = xenos::TextureFormat::k_8_8_8_8;
++        dest_format = xenos::TextureFormat::k_8_8_8_8;
+         break;
+       default:
+-        dest_closest_format = dest_format;
++        break;
+     }
+-    if (dest_format != dest_closest_format) {
++    if (dest_format != dest_format_requested) {
+       REXGPU_WARN(
+           "Resolving to format {}, which is untested - treating like {}. "
+           "Report the game to Xenia developers!",
+-          FormatInfo::Get(dest_format)->name, FormatInfo::Get(dest_closest_format)->name);
++          FormatInfo::Get(dest_format_requested)->name, FormatInfo::Get(dest_format)->name);
+     }
+   }
+ 
+@@ -1185,6 +1201,29 @@ bool GetResolveInfo(const RegisterFile& regs, const memory::Memory& memory,
+   // Override with the depth format to make sure the shader doesn't have any
+   // reason to try to do k_8_8_8_8 packing.
+   info_out.copy_dest_info.copy_dest_format = xenos::ColorFormat(dest_format);
++  if (!REXCVAR_GET(resolve_copy_dest_number_packing)) {
++    // The full-resolve packers assume an unsigned repeating fraction
++    // destination (Xenia pre-upstream behaviour). Forcing it here also feeds
++    // the fast-path number-format test in GetCopyShader, so a raw copy stays
++    // eligible exactly as in Xenia with packing off; enabling packing
++    // preserves the guest number format and lets the gate force full
++    // resolves for signed/integer destinations.
++    const xenos::SurfaceNumberFormat requested_number = rb_copy_dest_info.copy_dest_number;
++    if (!is_depth &&
++        requested_number != xenos::SurfaceNumberFormat::kUnsignedRepeatingFraction &&
++        requested_number != xenos::SurfaceNumberFormat::kFloat) {
++      static std::atomic<uint32_t> logged{0};
++      if (logged.fetch_add(1, std::memory_order_relaxed) < 4) {
++        REXGPU_WARN(
++            "Resolve to {} with number format {} and exponent bias {} packed "
++            "as an unsigned fraction - resolve_copy_dest_number_packing "
++            "honours it",
++            FormatInfo::Get(dest_format)->name, uint32_t(requested_number), exp_bias);
++      }
++    }
++    info_out.copy_dest_info.copy_dest_number =
++        xenos::SurfaceNumberFormat::kUnsignedRepeatingFraction;
++  }
+   // Handle k_16_16 and k_16_16_16_16 range.
+   info_out.copy_dest_info.copy_dest_exp_bias = exp_bias;
+   if (is_depth) {
+@@ -1209,6 +1248,25 @@ bool GetResolveInfo(const RegisterFile& regs, const memory::Memory& memory,
+   return true;
+ }
+ 
++// Raw resolve is only safe when the destination would read the same bits the
++// EDRAM view already stores. Canonical fixed colors are unsigned fractions
++// and float colors are floats; signed/integer destinations need the full
++// resolve so copy_dest_number can actually repack them (Xenia draw_util.cc).
++static constexpr bool ColorResolveNumberFormatMatches(xenos::ColorFormat color_format,
++                                                      xenos::SurfaceNumberFormat num_format) {
++  switch (color_format) {
++    case xenos::ColorFormat::k_16_FLOAT:
++    case xenos::ColorFormat::k_16_16_FLOAT:
++    case xenos::ColorFormat::k_16_16_16_16_FLOAT:
++    case xenos::ColorFormat::k_32_FLOAT:
++    case xenos::ColorFormat::k_32_32_FLOAT:
++    case xenos::ColorFormat::k_32_32_32_32_FLOAT:
++      return num_format == xenos::SurfaceNumberFormat::kFloat;
++    default:
++      return num_format == xenos::SurfaceNumberFormat::kUnsignedRepeatingFraction;
++  }
++}
++
+ ResolveCopyShaderIndex ResolveInfo::GetCopyShader(uint32_t draw_resolution_scale_x,
+                                                   uint32_t draw_resolution_scale_y,
+                                                   ResolveCopyShaderConstants& constants_out,
+@@ -1218,12 +1276,26 @@ ResolveCopyShaderIndex ResolveInfo::GetCopyShader(uint32_t draw_resolution_scale
+   bool is_depth = IsCopyingDepth();
+   ResolveEdramInfo edram_info = is_depth ? depth_edram_info : color_edram_info;
+   bool source_is_64bpp = !is_depth && color_edram_info.format_is_64bpp != 0;
++  // Fast color resolve is a raw copy. A gamma source resolved to a plain
++  // 8_8_8_8 destination is being decoded by real hardware, so it needs the
++  // full shader conversion; likewise a copy_dest_number that does not match
++  // the canonical encoding of the destination format needs repacking.
++  // Xenia snapshots gamma_decode_pwl_resolve into ResolveEdramInfo at
++  // GetResolveInfo time; this SDK has no such field, so the cvar is read
++  // here instead.
++  bool gamma_decoded_source =
++      !is_depth && REXCVAR_GET(gamma_decode_pwl_resolve) &&
++      xenos::ColorRenderTargetFormat(color_edram_info.format) ==
++          xenos::ColorRenderTargetFormat::k_8_8_8_8_GAMMA;
+   if (is_depth ||
+-      (!copy_dest_info.copy_dest_exp_bias &&
++      (!gamma_decoded_source && !copy_dest_info.copy_dest_exp_bias &&
+        xenos::IsSingleCopySampleSelected(copy_dest_coordinate_info.copy_sample_select) &&
+        xenos::IsColorResolveFormatBitwiseEquivalent(
+            xenos::ColorRenderTargetFormat(color_edram_info.format),
+-           xenos::ColorFormat(copy_dest_info.copy_dest_format)))) {
++           xenos::ColorFormat(copy_dest_info.copy_dest_format)) &&
++       (!REXCVAR_GET(resolve_check_number_format) ||
++        ColorResolveNumberFormatMatches(xenos::ColorFormat(copy_dest_info.copy_dest_format),
++                                        copy_dest_info.copy_dest_number)))) {
+     if (edram_info.msaa_samples >= xenos::MsaaSamples::k4X) {
+       shader = source_is_64bpp ? ResolveCopyShaderIndex::kFast64bpp4xMSAA
+                                : ResolveCopyShaderIndex::kFast32bpp4xMSAA;
