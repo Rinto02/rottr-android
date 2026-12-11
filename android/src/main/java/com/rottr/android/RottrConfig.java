@@ -171,7 +171,7 @@ final class RottrConfig {
         s.append("vulkan_fh1_native_executor = false\n");
         // ROTTR waits past the auto-save notice with no file I/O after
         // START; it may be waiting on profile/sign-in state. Report a
-        // Live-signed-in user (SDK cvar, default false).
+        // local profile, not Xbox Live sign-in, to avoid unsupported XAuth checks.
         s.append("xam_report_live_signin = false\n");
         s.append("fh1_msaa_single_sample = false\n");
         s.append("clear_memory_page_state = false\n");
