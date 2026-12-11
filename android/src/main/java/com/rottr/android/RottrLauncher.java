@@ -191,7 +191,7 @@ public class RottrLauncher extends Activity {
         View drv = row("Custom GPU driver", driverLabel(), v -> driverDialog());
         driverSub = (TextView) ((LinearLayout) drv).getChildAt(1);
         l.addView(drv);
-        l.addView(choice("Render target path", "rt_path", "fbo",
+        l.addView(choice("Render target path", "rt_path", "auto",
                 new String[] {"Framebuffer objects (compatible)", "Fragment shader interlock (needs GPU support)",
                     "Auto (let the engine choose)"},
                 new String[] {"fbo", "fsi", "auto"}));
