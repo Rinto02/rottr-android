@@ -3,7 +3,7 @@
 # com.rottr.android.sg, version 0.4-sg) so it installs beside the ReXGlue APK.
 # Native libraries come from the project-sg CMake build; SDL's Java sources
 # come from the pinned ShiftGlue SDK's SDL3 tree (SDL_JAVA_DIR) so the glue
-# matches the native SDL, as in FM4's packaging. No game data in the APK.
+# matches the native SDL, ROTTR engine packaging. No game data in the APK.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)

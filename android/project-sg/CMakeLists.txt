@@ -1,5 +1,5 @@
 # ROTTR Recompiled — ShiftGlue Android project (branch shiftglue)
-# Modeled on Rinto02/fm4-static-recomp-android (cmake/Fm4RexGlue.cmake), which
+# ROTTR engine Android build, which
 # builds against the same pinned ShiftGlue SDK on Android. The ReXGlue 0.13.1
 # project in ../project is untouched and remains the main-branch fallback.
 cmake_minimum_required(VERSION 3.25)
@@ -57,7 +57,7 @@ if(ANDROID)
 endif()
 
 # Generated guest code. Runtime::Setup registers the entrypoint image through
-# PPCFuncMappings, so the separate registration TU is excluded (as in FM4).
+# PPCFuncMappings, so the separate registration TU is excluded (ROTTR engine).
 include("${ROTTR_SG_GENERATED_DIR}/sources.cmake")
 set(ROTTR_SG_GENERATED_SOURCES ${GENERATED_SOURCES})
 list(FILTER ROTTR_SG_GENERATED_SOURCES EXCLUDE REGEX "/rottr_register\\.cpp$")
@@ -90,7 +90,7 @@ if(ANDROID)
 endif()
 rexglue_configure_target(rottr_sg_host GPU_PLUGINS fh1)
 # The injected rex_app.cpp needs imgui headers (private SDK dependency) and
-# the configured rex/version.h from the SDK sub-build, as in FM4.
+# the configured rex/version.h from the SDK sub-build, ROTTR engine.
 target_include_directories(rottr_sg_host PRIVATE "${REXSDK_DIR}/thirdparty/imgui")
 set_property(SOURCE "${REXGLUE_SHARE_DIR}/rex_app.cpp" APPEND PROPERTY
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}/rexglue-sdk/include")

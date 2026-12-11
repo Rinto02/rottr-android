@@ -10,7 +10,7 @@
 //  - Custom GPU driver goes through the SDK's android_gpu_driver cvar +
 //    REX_ANDROID_DRIVERS_DIR, not libadrenotools wiring in this file.
 //  - Guest FPS for the Java HUD counts real presented guest frames via
-//    SetNativeGuestOutputRenderer, as FM4 does. No overlay patch needed.
+//    SetNativeGuestOutputRenderer, ROTTR engine. No overlay patch needed.
 
 #include <atomic>
 #include <chrono>
@@ -278,7 +278,7 @@ class RottrApp final : public rex::ReXApp {
 
   void OnPreSetup(rex::RuntimeConfig& config) override {
     config.gpu_plugin = "fh1";
-    // Load the plugin here (as FM4 does) so the presented-frame counter can
+    // Load the plugin here (ROTTR engine) so the presented-frame counter can
     // be registered before presentation setup; ReXApp would otherwise load
     // it after OnPreSetup. Plugin cvars register on load, and deferred
     // config values then apply to them.

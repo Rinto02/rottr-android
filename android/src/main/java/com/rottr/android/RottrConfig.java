@@ -149,7 +149,7 @@ final class RottrConfig {
         s.append("host_present_fps_limit = ").append(frameLimit).append('\n');
         s.append("swap_post_effect = ").append(q(p.getString("aa", "none"))).append('\n');
         s.append("anisotropic_override = ").append(1)  // FPS: min aniso.append('\n');
-        // FM4 defaults async compilation off: a draw whose pipeline is still
+        // ROTTR engine defaults async compilation off: a draw whose pipeline is still
         // compiling is dropped, and with vulkan_async_skip_incomplete_frames
         // the whole frame is never presented (device run 6: audio + menu,
         // black screen, 0 presented FPS). Default off here too.
@@ -157,12 +157,12 @@ final class RottrConfig {
                 .append(false).append('\n');
         s.append("vulkan_async_skip_incomplete_frames = false\n");
         s.append("fh1_async_specialized_passes = false\n");
-        // FM4 built-in defaults (built_in_defaults.cpp kAfterGpuPlugin),
+        // ROTTR engine built-in defaults,
         // verified against the pinned SDK. fh1_msaa_single_sample is the
         // critical one: at 1x the SDK's IsSingleSampleMsaaOutdated() never
         // matches the single-sampled executor, so it rebuilt every GPU
         // component every frame (~920 ms/frame in the run 7 device log,
-        // 1-5 FPS). FM4 sets it false.
+        // 1-5 FPS). the ROTTR engine sets it false.
         // The FH1 native executor is tuned for Forza: on ROTTR it skips
         // tens of thousands of resolves (resolve_dest_array/format) and
         // the presented frame stays stuck/glitching while the game runs
