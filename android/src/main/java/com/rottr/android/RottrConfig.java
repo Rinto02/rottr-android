@@ -170,6 +170,7 @@ final class RottrConfig {
         // the presented frame stays stuck/glitching while the game runs
         // behind it (menu sounds, 3300 draws/frame). Use the generic
         // render-target-cache path instead.
+        s.append("texture_gamma_host_srgb = ").append(p.getBoolean("gamma_srgb", false)).append('\n');
         s.append("vulkan_fh1_native_executor = ").append(p.getBoolean("native_executor", false)).append('\n');
         // ROTTR waits past the auto-save notice with no file I/O after
         // START; it may be waiting on profile/sign-in state. Report a
