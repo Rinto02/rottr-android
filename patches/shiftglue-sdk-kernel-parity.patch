@@ -1,0 +1,94 @@
+diff --git a/src/kernel/xam/xam_enum.cpp b/src/kernel/xam/xam_enum.cpp
+index 9dcab94e..05d22417 100644
+--- a/src/kernel/xam/xam_enum.cpp
++++ b/src/kernel/xam/xam_enum.cpp
+@@ -41,7 +41,7 @@ uint32_t xeXamEnumerate(uint32_t handle, uint32_t flags, mapped_void buffer_ptr,
+     return X_ERROR_INVALID_HANDLE;
+   }
+ 
+-  auto run = [e, buffer_ptr](uint32_t& extended_error, uint32_t& length) -> X_RESULT {
++  auto run = [e, buffer_ptr, overlapped_ptr](uint32_t& extended_error, uint32_t& length) -> X_RESULT {
+     X_RESULT result;
+     uint32_t item_count = 0;
+     if (!buffer_ptr) {
+@@ -51,6 +51,11 @@ uint32_t xeXamEnumerate(uint32_t handle, uint32_t flags, mapped_void buffer_ptr,
+     }
+     extended_error = X_HRESULT_FROM_WIN32(result);
+     length = item_count;
++    // Xenia: overlapped failure completes as ERROR_FUNCTION_FAILED,
++    // real error in extended_error (guest checks that pattern).
++    if (result && overlapped_ptr) {
++      result = X_ERROR_FUNCTION_FAILED;
++    }
+     return result;
+   };
+ 
+@@ -83,9 +88,21 @@ u32 XamEnumerate_entry(u32 handle, u32 flags, mapped_void buffer, u32 buffer_len
+   return result;
+ }
+ 
+-u32 XamCreateEnumeratorHandle_entry(u32 unk1, u32 unk2, u32 unk3, u32 unk4, u32 unk5, u32 unk6,
+-                                    u32 unk7, u32 unk8) {
+-  return X_ERROR_INVALID_PARAMETER;
++u32 XamCreateEnumeratorHandle_entry(u32 user_index, u32 app_id, u32 open_message,
++                                    u32 close_message, u32 extra_size, u32 item_count, u32 flags,
++                                    mapped_u32 out_handle) {
++  // Xenia creates an empty enumerator and returns its handle; the old
++  // unconditional INVALID_PARAMETER left the guest subsystem unready.
++  REXKRNL_INFO("XamCreateEnumeratorHandle user={} app={:08X} open={:08X} close={:08X} extra={} items={} flags={:08X}",
++               user_index, app_id, open_message, close_message, extra_size, item_count, flags);
++  auto e = make_object<XStaticUntypedEnumerator>(REX_KERNEL_STATE(), item_count, extra_size);
++  auto result = e->Initialize(user_index, app_id, open_message, close_message, flags, extra_size,
++                              nullptr);
++  if (XFAILED(result)) {
++    return result;
++  }
++  *out_handle = e->handle();
++  return X_ERROR_SUCCESS;
+ }
+ 
+ u32 XamGetPrivateEnumStructureFromHandle_entry(u32 handle, mapped_u32 out_object_ptr) {
+diff --git a/src/kernel/xam/xam_user.cpp b/src/kernel/xam/xam_user.cpp
+index 1062b411..28f55276 100644
+--- a/src/kernel/xam/xam_user.cpp
++++ b/src/kernel/xam/xam_user.cpp
+@@ -778,6 +778,30 @@ u32 XamSessionRefObjByHandle_entry(u32 handle, mapped_u32 obj_ptr) {
+   return X_ERROR_SUCCESS;
+ }
+ 
++u32 XamUserGetAgeGroup_entry(u32 user_index, mapped_u32 age_ptr,
++                             ppc_ptr_t<XAM_OVERLAPPED> overlapped_ptr) {
++  if (!age_ptr) {
++    return X_ERROR_INVALID_PARAMETER;
++  }
++  if (user_index) {
++    return X_ERROR_NO_SUCH_USER;
++  }
++  REXKRNL_INFO("XamUserGetAgeGroup user={} overlapped={:08X}", user_index,
++               overlapped_ptr.guest_address());
++  auto run = [age_ptr](uint32_t& extended_error, uint32_t& length) -> X_RESULT {
++    *age_ptr = 2;  // X_USER_AGE_GROUP::ADULT
++    extended_error = X_HRESULT_FROM_WIN32(X_ERROR_SUCCESS);
++    length = 0;
++    return X_ERROR_SUCCESS;
++  };
++  if (!overlapped_ptr) {
++    uint32_t extended_error, length;
++    return run(extended_error, length);
++  }
++  REX_KERNEL_STATE()->CompleteOverlappedDeferredEx(run, overlapped_ptr.guest_address());
++  return X_ERROR_IO_PENDING;
++}
++
+ }  // namespace xam
+ }  // namespace kernel
+ }  // namespace rex
+@@ -818,7 +842,7 @@ REX_EXPORT_STUB(__imp__XamUserCreateStatsEnumerator);
+ REX_EXPORT_STUB(__imp__XamUserCreateTitlesPlayedEnumerator);
+ REX_EXPORT_STUB(__imp__XamUserFlushLogonQueue);
+ REX_EXPORT_STUB(__imp__XamUserGetAge);
+-REX_EXPORT_STUB(__imp__XamUserGetAgeGroup);
++REX_EXPORT(__imp__XamUserGetAgeGroup, rex::kernel::xam::XamUserGetAgeGroup_entry)
+ REX_EXPORT_STUB(__imp__XamUserGetCachedUserFlags);
+ REX_EXPORT_STUB(__imp__XamUserGetDeviceId);
+ REX_EXPORT_STUB(__imp__XamUserGetIndexFromXUID);
