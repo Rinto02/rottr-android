@@ -206,6 +206,26 @@ class RottrApp final : public rex::ReXApp {
 
     const std::string configured = ReadConfigString(paths.config_path, "game_data_root");
     paths.game_data_root = ResolveGameFolder(configured);
+    // Present the game folder through an app-private path as well:
+    // some guest save/setup flows behave differently depending on
+    // whether the title appears to run from private storage. The
+    // game files stay on shared storage; this is only a symlink.
+    {
+      std::error_code ec;
+      const std::filesystem::path link = files / "game";
+      if (std::filesystem::is_symlink(link, ec) &&
+          std::filesystem::read_symlink(link, ec) != paths.game_data_root) {
+        std::filesystem::remove(link, ec);
+      }
+      if (!std::filesystem::exists(link, ec)) {
+        std::filesystem::create_directory_symlink(paths.game_data_root, link, ec);
+      }
+      if (std::filesystem::is_regular_file(link / "default.xex", ec)) {
+        paths.game_data_root = link;
+      }
+      std::fprintf(stderr, "ROTTR game_data_root=%s\n",
+                   paths.game_data_root.string().c_str());
+    }
     // The guest probes UPDATE:\\TITLEUPDATE.000.tiger and PATCH1.000.tiger
     // at boot and appears to wait past the auto-save notice without them.
     // Mount an update folder as update:\\ when the user has placed the TU
