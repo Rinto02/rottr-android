@@ -88,6 +88,8 @@ jobs:
           git -C sg log -1 --format='SDK %H'
           # Send the startup notifications to every system listener (auto-save hang).
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-notify.patch"
+          # Diagnostic: sampled POLL logs for auto-save wait candidates.
+          git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-poll.patch"
 
       - name: Restore Android compiler cache
         id: ccache-restore
