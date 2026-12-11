@@ -598,10 +598,11 @@ public class RottrLauncher extends Activity {
     private String isoLabel() {
         String p = prefs.getString("iso_path", "");
         if (!p.isEmpty()) return p;
-        // ShiftGlue needs the extracted game folder (default.xex inside),
-        // not an ISO image.
+        // ShiftGlue boots from an extracted folder; an ISO selection is
+        // extracted to ROTTR/extracted on first launch (IsoExtractor).
         return getPackageName().endsWith(".sg")
-                ? "Default: extracted game folder in /storage/emulated/0/ROTTR"
+                ? "ISO file, extracted folder, or default.xex. Default: "
+                        + "/storage/emulated/0/ROTTR/rottr.iso or extracted folder there"
                 : "Default: /storage/emulated/0/ROTTR/rottr.iso";
     }
 
@@ -682,8 +683,9 @@ public class RottrLauncher extends Activity {
         String iso = prefs.getString("iso_path", "");
         if (!iso.isEmpty()) {
             File image = new File(iso);
-            // ShiftGlue: selection may be the extracted folder, its
-            // default.xex, or an ISO whose folder holds the extracted game.
+            // ShiftGlue: selection may be an ISO (extracted once, then
+            // booted like an emulator), the extracted folder, or its
+            // default.xex.
             boolean ok = getPackageName().endsWith(".sg")
                     ? image.canRead() && (image.isFile() || image.isDirectory())
                     : image.isFile() && image.canRead();
@@ -693,6 +695,20 @@ public class RottrLauncher extends Activity {
                 return;
             }
         }
+        if (getPackageName().endsWith(".sg")) {
+            File isoFile = selectedIso(iso);
+            if (isoFile != null && !IsoExtractor.isExtracted(isoFile)) {
+                extractIsoThenStart(isoFile);
+                return;
+            }
+            if (isoFile != null && iso.isEmpty()) {
+                prefs.edit().putString("iso_path", isoFile.getAbsolutePath()).apply();
+            }
+        }
+        launchGame();
+    }
+
+    private void launchGame() {
         if (!RottrConfig.write(this)) {
             Toast.makeText(this, "Could not write game configuration. Check app storage.",
                     Toast.LENGTH_LONG).show();
@@ -700,5 +716,51 @@ public class RottrLauncher extends Activity {
         }
         prefs.edit().commit();
         startActivity(new Intent(this, RottrActivity.class));
+    }
+
+    /** Selected ISO file, or the default-location ISO when nothing is selected. */
+    private File selectedIso(String iso) {
+        if (!iso.isEmpty()) {
+            File f = new File(iso);
+            return IsoExtractor.isIso(f) ? f : null;
+        }
+        File def = new File("/storage/emulated/0/ROTTR/rottr.iso");
+        if (IsoExtractor.isIso(def)
+                && !new File("/storage/emulated/0/ROTTR/default.xex").isFile()) {
+            return def;
+        }
+        return null;
+    }
+
+    private void extractIsoThenStart(File isoFile) {
+        TextView msg = new TextView(this);
+        msg.setPadding(dp(24), dp(16), dp(24), dp(16));
+        msg.setText("Extracting ISO (first launch only)...");
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("ISO boot")
+                .setView(msg)
+                .setCancelable(false)
+                .create();
+        dialog.show();
+        new Thread(() -> {
+            try {
+                IsoExtractor.extract(isoFile, (done, total, current) -> {
+                    int pct = total > 0 ? (int) (done * 100 / total) : 0;
+                    runOnUiThread(() -> msg.setText(
+                            "Extracting ISO (first launch only): " + pct + "%\n" + current));
+                });
+                runOnUiThread(() -> {
+                    dialog.dismiss();
+                    prefs.edit().putString("iso_path", isoFile.getAbsolutePath()).apply();
+                    launchGame();
+                });
+            } catch (Throwable t) {
+                runOnUiThread(() -> {
+                    dialog.dismiss();
+                    Toast.makeText(this, "ISO extraction failed: " + t.getMessage(),
+                            Toast.LENGTH_LONG).show();
+                });
+            }
+        }, "iso-extract").start();
     }
 }

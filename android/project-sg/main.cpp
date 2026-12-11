@@ -59,8 +59,8 @@ bool HasDefaultXex(const std::filesystem::path& dir) {
 
 // Resolve the extracted game folder. Candidates, in order:
 //  1. game_data_root from files/rottr.toml (launcher selection). A selected
-//     default.xex file means its folder; a selected ISO/other file means its
-//     folder is tried, then the search below.
+//     default.xex file means its folder; a selected ISO means the
+//     launcher-extracted ROTTR/extracted folder, then its folder.
 //  2. /storage/emulated/0/ROTTR itself, then any direct subfolder of it.
 // Returns the first candidate containing default.xex, else the launcher
 // selection (or kGameFolder) so the SDK error names what was configured.
@@ -70,9 +70,16 @@ std::filesystem::path ResolveGameFolder(const std::filesystem::path& configured)
     if (std::filesystem::is_directory(configured, ec) && HasDefaultXex(configured)) {
       return configured;
     }
-    if (std::filesystem::is_regular_file(configured, ec) &&
-        HasDefaultXex(configured.parent_path())) {
-      return configured.parent_path();
+    if (std::filesystem::is_regular_file(configured, ec)) {
+      // ISO boot: launcher extracts the image to ROTTR/extracted.
+      const std::filesystem::path extracted =
+          std::filesystem::path(kGameFolder) / "extracted";
+      if (HasDefaultXex(extracted)) {
+        return extracted;
+      }
+      if (HasDefaultXex(configured.parent_path())) {
+        return configured.parent_path();
+      }
     }
   }
   const std::filesystem::path root(kGameFolder);
