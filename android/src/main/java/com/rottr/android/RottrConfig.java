@@ -52,7 +52,7 @@ final class RottrConfig {
         put(s, "gpu.driver", q("vulkan"));
         String rt = p.getString("rt_path", "fbo");
         if (!rt.equals("auto")) put(s, "gpu.vulkan.render_target_path", q(rt));
-        String rr = p.getString("resolve_readback", "fast");
+        String rr = p.getString("resolve_readback", "none");
         put(s, "gpu.xenos.readback_resolve", q(rr));
         put(s, "gpu.vulkan.readback_resolve", String.valueOf(!rr.equals("none")));
         put(s, "gpu.xenos.direct_host_resolve", String.valueOf(p.getBoolean("direct_resolve", true)));
@@ -68,7 +68,7 @@ final class RottrConfig {
         put(s, "gpu.resolution_scale_y", String.valueOf(scale));
         put(s, "gpu.vsync", String.valueOf(p.getBoolean("vsync", true)));
         put(s, "gpu.frame_limit", String.format(Locale.US, "%.1f",
-                Double.parseDouble(p.getString("frame_limit", "30"))));
+                Double.parseDouble(p.getString("frame_limit", "0"))));
         put(s, "gpu.xenos.swap_post_effect", q(p.getString("aa", "none")));
         put(s, "gpu.anisotropic_override", p.getString("aniso", "3"));
 
@@ -125,9 +125,9 @@ final class RottrConfig {
         String iso = p.getString("iso_path", "");
         if (!iso.isEmpty()) s.append("game_data_root = ").append(q(iso)).append('\n');
         s.append("gpu_backend = \"vulkan\"\n");
-        String rt = p.getString("rt_path", "auto");
+        String rt = p.getString("rt_path", "fbo");
         if (!rt.equals("auto")) s.append("render_target_path_vulkan = ").append(q(rt)).append('\n');
-        String rr = p.getString("resolve_readback", "fast");
+        String rr = p.getString("resolve_readback", "none");
         s.append("readback_resolve = ").append(q(rr)).append('\n');
         s.append("vulkan_readback_resolve = ").append(!rr.equals("none")).append('\n');
         // Color test: UNORM16 gamma targets gave purple/green-shifted
@@ -146,7 +146,7 @@ final class RottrConfig {
         s.append("android_allow_resolution_scale = ").append(scale > 1).append('\n');
         // FPS: disable the present cap.
         s.append("vsync = ").append(false).append('\n');
-        int frameLimit = (int) Math.round(Double.parseDouble(p.getString("frame_limit", "30")));
+        int frameLimit = (int) Math.round(Double.parseDouble(p.getString("frame_limit", "0")));
         s.append("host_present_fps_limit = ").append(frameLimit).append('\n');
         s.append("swap_post_effect = ").append(q(p.getString("aa", "none"))).append('\n');
         // FPS: use the minimum anisotropic filtering level.
@@ -156,7 +156,7 @@ final class RottrConfig {
         // the whole frame is never presented (device run 6: audio + menu,
         // black screen, 0 presented FPS). Default off here too.
         s.append("async_shader_compilation = ")
-                .append(p.getBoolean("async_shader", true)).append('\n');
+                .append(p.getBoolean("async_shader", false)).append('\n');
         s.append("vulkan_async_skip_incomplete_frames = false\n");
         s.append("fh1_async_specialized_passes = false\n");
         // ROTTR engine built-in defaults,
@@ -249,8 +249,7 @@ final class RottrConfig {
         s.append("vulkan_async_submission = true\n");
         s.append("gpu_async_fence_completion = true\n");
         s.append("vulkan_pipeline_prewarm_background = true\n");
-        s.append("host_present_sleep_spin = true\n");  // smooth present pacing
-        s.append("vulkan_allow_present_mode_mailbox = true\n");
+        s.append("host_present_sleep_spin = false\n");
         s.append("fh1_msaa_2x = false\n");
         s.append("audio_mute = ").append(!p.getBoolean("sound", true)).append('\n');
         s.append("mnk_mode = true\n");
