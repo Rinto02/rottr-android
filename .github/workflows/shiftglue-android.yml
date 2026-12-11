@@ -86,8 +86,6 @@ jobs:
           git -C sg submodule update --init --recursive --depth 1 --jobs 8 || \
             git -C sg submodule update --init --recursive --jobs 8
           git -C sg log -1 --format='SDK %H'
-          # Diagnostic: stuck infinite waits report their kernel object (WAIT_STUCK).
-          git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-diag.patch"
 
       - name: Restore Android compiler cache
         id: ccache-restore
