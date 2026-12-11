@@ -1,6 +1,8 @@
+diff --git a/src/system/kernel_state.cpp b/src/system/kernel_state.cpp
+index 9ec90847..a67a30f5 100644
 --- a/src/system/kernel_state.cpp
 +++ b/src/system/kernel_state.cpp
-@@ -1121,7 +1121,12 @@
+@@ -1121,7 +1121,12 @@ void KernelState::RegisterNotifyListener(XNotifyListener* listener) {
    // Games seem to expect a few notifications on startup, only for the first
    // listener.
    // https://cs.rin.ru/forum/viewtopic.php?f=38&t=60668&hilit=resident+evil+5&start=375
@@ -14,3 +16,25 @@
      has_notified_startup_ = true;
      // XN_SYS_UI (on, off)
      listener->EnqueueNotification(0x00000009, 1);
+@@ -1136,6 +1141,21 @@ void KernelState::RegisterNotifyListener(XNotifyListener* listener) {
+     listener->EnqueueNotification(0x00000013, 0);
+     listener->EnqueueNotification(0x00000013, 0);
+   }
++  // XenDroid/Xenia also primes Live and XMP listeners at startup;
++  // ShiftGlue never sent these. ROTTR polls Live notifications
++  // (match=02000007) forever past the auto-save notice.
++  if (listener->mask() & 0x00000002) {
++    // XN_LIVE_CONNECTIONCHANGED: X_ONLINE_S_LOGON_DISCONNECTED
++    listener->EnqueueNotification(0x02000001, 0x001510F1);
++    // XN_LIVE_LINKSTATECHANGED
++    listener->EnqueueNotification(0x02000003, 0);
++    // XN_LIVE_CONTENTINSTALLED: no pending content installs
++    listener->EnqueueNotification(0x02000007, 0);
++  }
++  if (listener->mask() & 0x00000020) {
++    // XMP playback controller changed (title not in playback control)
++    listener->EnqueueNotification(0x0A000003, 0);
++  }
+ }
+ 
+ void KernelState::UnregisterNotifyListener(XNotifyListener* listener) {
