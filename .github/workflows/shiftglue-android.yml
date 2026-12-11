@@ -86,6 +86,8 @@ jobs:
           git -C sg submodule update --init --recursive --depth 1 --jobs 8 || \
             git -C sg submodule update --init --recursive --jobs 8
           git -C sg log -1 --format='SDK %H'
+          # Send the startup notifications to every system listener (auto-save hang).
+          git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-notify.patch"
 
       - name: Restore Android compiler cache
         id: ccache-restore

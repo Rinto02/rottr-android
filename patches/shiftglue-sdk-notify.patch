@@ -1,0 +1,16 @@
+--- a/src/system/kernel_state.cpp
++++ b/src/system/kernel_state.cpp
+@@ -1121,7 +1121,12 @@
+   // Games seem to expect a few notifications on startup, only for the first
+   // listener.
+   // https://cs.rin.ru/forum/viewtopic.php?f=38&t=60668&hilit=resident+evil+5&start=375
+-  if (!has_notified_startup_ && listener->mask() & 0x00000001) {
++  // ROTTR: every system-mask listener gets the startup notifications, not only
++  // the first one created (the game's own listener is not the first), so it
++  // can see the signed-in user and leave the auto-save notice.
++  REXSYS_INFO("NOTIFY_LISTENER mask={:08X} first_notified={}", listener->mask(),
++              has_notified_startup_);
++  if (listener->mask() & 0x00000001) {
+     has_notified_startup_ = true;
+     // XN_SYS_UI (on, off)
+     listener->EnqueueNotification(0x00000009, 1);
