@@ -130,8 +130,10 @@ final class RottrConfig {
         String rr = "none";
         s.append("readback_resolve = ").append(q(rr)).append('\n');
         s.append("vulkan_readback_resolve = ").append(!rr.equals("none")).append('\n');
+        // Color test: UNORM16 gamma targets gave purple/green-shifted
+        // backgrounds on ROTTR; use sRGB gamma targets instead.
         s.append("gamma_render_target_as_unorm16 = ")
-                .append(true).append('\n');
+                .append(false).append('\n');
         String res = p.getString("resolution", "1280x720");
         String[] wh = res.split("x");
         if (wh.length == 2) {
