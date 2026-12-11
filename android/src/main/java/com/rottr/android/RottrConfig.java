@@ -144,11 +144,13 @@ final class RottrConfig {
         s.append("resolution_scale = ").append(scale).append('\n');
         // Android gate for resolution_scale in ShiftGlue (default false).
         s.append("android_allow_resolution_scale = ").append(scale > 1).append('\n');
-        s.append("vsync = ").append(false)  // FPS: no present cap.append('\n');
+        // FPS: disable the present cap.
+        s.append("vsync = ").append(false).append('\n');
         int frameLimit = (int) Math.round(Double.parseDouble(p.getString("frame_limit", "0")));
         s.append("host_present_fps_limit = ").append(frameLimit).append('\n');
         s.append("swap_post_effect = ").append(q(p.getString("aa", "none"))).append('\n');
-        s.append("anisotropic_override = ").append(1)  // FPS: min aniso.append('\n');
+        // FPS: use the minimum anisotropic filtering level.
+        s.append("anisotropic_override = ").append(1).append('\n');
         // ROTTR engine defaults async compilation off: a draw whose pipeline is still
         // compiling is dropped, and with vulkan_async_skip_incomplete_frames
         // the whole frame is never presented (device run 6: audio + menu,
