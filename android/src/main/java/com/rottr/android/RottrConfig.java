@@ -133,7 +133,7 @@ final class RottrConfig {
         // Color test: UNORM16 gamma targets gave purple/green-shifted
         // backgrounds on ROTTR; use sRGB gamma targets instead.
         s.append("gamma_render_target_as_unorm16 = ")
-                .append(p.getBoolean("gamma_unorm16", false)).append('\n');
+                .append(p.getBoolean("gamma_unorm16", true)).append('\n');
         String res = p.getString("resolution", "1280x720");
         String[] wh = res.split("x");
         if (wh.length == 2) {
@@ -191,7 +191,10 @@ final class RottrConfig {
         s.append("fh1_readback_small_float_resolves = false\n");
         s.append("swap_post_effect_scene_only = false\n");
         s.append("execute_unclipped_draw_vs_on_cpu = true\n");
-        s.append("force_convert_quad_lists_to_triangle_lists = false\n");
+        s.append("force_convert_quad_lists_to_triangle_lists = true\n");
+        s.append("texture_band_reloads = false\n");
+        s.append("texture_layer_reloads = false\n");
+        s.append("vulkan_texture_load_compute_copy = false\n");
         s.append("occlusion_query_enable = ").append(p.getBoolean("occlusion", true)).append('\n');
         String tier = "auto";
         if (tier.equals("auto")) {
