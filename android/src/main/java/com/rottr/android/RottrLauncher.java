@@ -219,6 +219,7 @@ public class RottrLauncher extends Activity {
         l.addView(toggle("Dynamic rendering", "Vulkan dynamic rendering path", "dyn_render", true));
         l.addView(toggle("Occlusion queries", "Host occlusion queries", "occlusion", true));
         l.addView(toggle("Native 2x MSAA", "Better edges, heavy GPU cost", "native_msaa", false));
+        l.addView(toggle("Native executor", "ROTTR engine fast path (graphics test)", "native_executor", false));
         l.addView(toggle("GPU turbo clocks", "Force max GPU clocks", "gpu_turbo", true));
 
         l.addView(section("CONTROLS & AUDIO"));
