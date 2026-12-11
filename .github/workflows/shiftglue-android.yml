@@ -12,6 +12,7 @@ on:
       - 'android/project-sg/**'
       - 'android/build-apk-sg.sh'
       - 'android/src/**'
+      - 'patches/shiftglue-sdk-*.patch'
       - '.github/workflows/shiftglue-android.yml'
   workflow_dispatch:
     inputs:
