@@ -79,7 +79,7 @@ final class RottrConfig {
             put(s, "gpu.xenos.readback_memexport", "false");
             put(s, "gpu.vulkan.readback_memexport", "false");
         }
-        String tier = p.getString("tex_cache", "auto");
+        String tier = "auto";
         if (tier.equals("auto")) {
             tier = ramMb >= 10000 ? "max" : ramMb >= 7000 ? "high" : ramMb >= 5000 ? "balanced" : "low";
         }
@@ -152,7 +152,7 @@ final class RottrConfig {
         // the whole frame is never presented (device run 6: audio + menu,
         // black screen, 0 presented FPS). Default off here too.
         s.append("async_shader_compilation = ")
-                .append(p.getBoolean("async_shaders", false)).append('\n');
+                .append(false).append('\n');
         s.append("vulkan_async_skip_incomplete_frames = false\n");
         s.append("fh1_async_specialized_passes = false\n");
         // FM4 built-in defaults (built_in_defaults.cpp kAfterGpuPlugin),
@@ -191,12 +191,8 @@ final class RottrConfig {
         s.append("swap_post_effect_scene_only = false\n");
         s.append("execute_unclipped_draw_vs_on_cpu = false\n");
         s.append("force_convert_quad_lists_to_triangle_lists = false\n");
-        s.append("occlusion_query_enable = ").append(p.getBoolean("occlusion", true)).append('\n');
-        if (p.getBoolean("skip_readback", false)) {
-            s.append("readback_memexport = false\n");
-            s.append("vulkan_readback_memexport = false\n");
-        }
-        String tier = p.getString("tex_cache", "auto");
+        s.append("occlusion_query_enable = ").append(true).append('\n');
+        String tier = "auto";
         if (tier.equals("auto")) {
             tier = ramMb >= 10000 ? "max" : ramMb >= 7000 ? "high" : ramMb >= 5000 ? "balanced" : "low";
         }
@@ -209,8 +205,8 @@ final class RottrConfig {
         }
         s.append("texture_cache_memory_limit_soft = ").append(soft).append('\n');
         s.append("texture_cache_memory_limit_hard = ").append(hard).append('\n');
-        s.append("vulkan_sparse_shared_memory = ").append(p.getBoolean("sparse", false)).append('\n');
-        s.append("vulkan_dynamic_rendering = ").append(p.getBoolean("dyn_render", true)).append('\n');
+        s.append("vulkan_sparse_shared_memory = ").append(false).append('\n');
+        s.append("vulkan_dynamic_rendering = ").append(true).append('\n');
         // Custom GPU driver: folder name under files/driver (host sets
         // REX_ANDROID_DRIVERS_DIR), empty = system driver.
         s.append("android_gpu_driver = ").append(q(p.getString("custom_driver", ""))).append('\n');

@@ -208,35 +208,6 @@ public class RottrLauncher extends Activity {
                 new String[] {"No limit", "30 FPS", "60 FPS"}, new String[] {"0", "30", "60"}));
         l.addView(toggle("VSync", "Wait for display refresh", "vsync", true));
 
-        l.addView(section("PERFORMANCE"));
-        l.addView(toggle("Asynchronous shader compilation",
-                "Compile shaders in the background; less stutter, brief glitches", "async_shaders", true));
-        l.addView(toggle("Fast mode: skip GPU readbacks",
-                "Less CPU/GPU sync; may break effects that read GPU data", "skip_readback", false));
-        l.addView(toggle("Host occlusion queries", "Turn off for speed if objects pop wrongly", "occlusion", true));
-        l.addView(choice("Memory / texture cache", "tex_cache", "auto",
-                new String[] {"Auto (by phone RAM, 12 GB = Max)", "Low (4-6 GB)", "Balanced (6-8 GB)",
-                    "High (8-10 GB)", "Max (12 GB+)"},
-                new String[] {"auto", "low", "balanced", "high", "max"}));
-        l.addView(choice("Pipeline compile threads", "pipeline_threads", "-1",
-                new String[] {"Automatic", "2 threads", "4 threads"}, new String[] {"-1", "2", "4"}));
-        l.addView(section("COMPATIBILITY (try if the picture is wrong)"));
-        l.addView(toggle("Sparse shared memory", "Off is safer on Adreno; turn on only to compare",
-                "sparse", false));
-        l.addView(choice("Resolve readback", "resolve_readback", "none",
-                new String[] {"None (fast, default)", "Fast", "Some", "Full (slow, most compatible)"},
-                new String[] {"none", "fast", "some", "full"}));
-        l.addView(toggle("Direct host resolve", "Off copies render results through memory (slower)",
-                "direct_resolve", true));
-        l.addView(toggle("Gamma targets as 16-bit", "Turn off to use sRGB targets instead",
-                "gamma_unorm16", true));
-        l.addView(toggle("Bypass gamma ramp", "Colour test: turn on if the whole picture is one tint",
-                "bypass_gamma", false));
-        l.addView(toggle("Dynamic rendering", "Turn off if the picture is flat or garbled",
-                "dyn_render", true));
-        l.addView(toggle("Performance HUD", "Opens the SDK debug overlay a few seconds after start; "
-                + "tap HUD in game to toggle", "hud", false));
-
         l.addView(section("CONTROLS & AUDIO"));
         l.addView(toggle("On-screen controls", "Touch gamepad (digital sticks). Off if you use a controller",
                 "touch", true));
