@@ -7,11 +7,11 @@ index c8d28974..288d7eaf 100644
    }
    uint32_t host_swizzle = GuestToHostSwizzle(fetch.swizzle, GetHostFormatSwizzle(key));
 +  static uint32_t last_swap_log = 0xFFFFFFFF;
-+  uint32_t swap_log_key = (uint32_t(key.format) << 16) ^ fetch.swizzle ^ host_swizzle;
++  uint32_t swap_log_key = (uint32_t(key.format) << 16) ^ uint32_t(fetch.swizzle) ^ host_swizzle;
 +  if (swap_log_key != last_swap_log) {
 +    last_swap_log = swap_log_key;
 +    REXGPU_INFO("SWAP_DIAG frontbuffer format={} fetch_swizzle={:X} host_swizzle={:X}",
-+                uint32_t(key.format), fetch.swizzle, host_swizzle);
++                uint32_t(key.format), uint32_t(fetch.swizzle), host_swizzle);
 +  }
    if (swap_source_needs_rb_swap_out) {
      auto swizzle_component = [](uint32_t swizzle,
