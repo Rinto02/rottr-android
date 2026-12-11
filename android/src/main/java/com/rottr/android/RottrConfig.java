@@ -161,6 +161,12 @@ final class RottrConfig {
         // matches the single-sampled executor, so it rebuilt every GPU
         // component every frame (~920 ms/frame in the run 7 device log,
         // 1-5 FPS). FM4 sets it false.
+        // The FH1 native executor is tuned for Forza: on ROTTR it skips
+        // tens of thousands of resolves (resolve_dest_array/format) and
+        // the presented frame stays stuck/glitching while the game runs
+        // behind it (menu sounds, 3300 draws/frame). Use the generic
+        // render-target-cache path instead.
+        s.append("vulkan_fh1_native_executor = false\n");
         s.append("fh1_msaa_single_sample = false\n");
         s.append("clear_memory_page_state = false\n");
         s.append("gpu_record_thread = true\n");
