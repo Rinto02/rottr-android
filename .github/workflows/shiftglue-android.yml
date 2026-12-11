@@ -98,6 +98,7 @@ jobs:
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-kernel-parity.patch"
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-swizzle-diag.patch"
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-copy-gates.patch"
+          git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-direct-host.patch"
 
       - name: Restore Android compiler cache
         id: ccache-restore
