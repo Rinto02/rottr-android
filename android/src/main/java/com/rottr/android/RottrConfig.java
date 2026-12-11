@@ -52,7 +52,7 @@ final class RottrConfig {
         put(s, "gpu.driver", q("vulkan"));
         String rt = p.getString("rt_path", "fbo");
         if (!rt.equals("auto")) put(s, "gpu.vulkan.render_target_path", q(rt));
-        String rr = p.getString("resolve_readback", "none");
+        String rr = "none";
         put(s, "gpu.xenos.readback_resolve", q(rr));
         put(s, "gpu.vulkan.readback_resolve", String.valueOf(!rr.equals("none")));
         put(s, "gpu.xenos.direct_host_resolve", String.valueOf(p.getBoolean("direct_resolve", true)));
@@ -127,11 +127,11 @@ final class RottrConfig {
         s.append("gpu_backend = \"vulkan\"\n");
         String rt = p.getString("rt_path", "fbo");
         if (!rt.equals("auto")) s.append("render_target_path_vulkan = ").append(q(rt)).append('\n');
-        String rr = p.getString("resolve_readback", "none");
+        String rr = "none";
         s.append("readback_resolve = ").append(q(rr)).append('\n');
         s.append("vulkan_readback_resolve = ").append(!rr.equals("none")).append('\n');
         s.append("gamma_render_target_as_unorm16 = ")
-                .append(p.getBoolean("gamma_unorm16", true)).append('\n');
+                .append(true).append('\n');
         String res = p.getString("resolution", "1280x720");
         String[] wh = res.split("x");
         if (wh.length == 2) {
