@@ -144,11 +144,11 @@ final class RottrConfig {
         s.append("resolution_scale = ").append(scale).append('\n');
         // Android gate for resolution_scale in ShiftGlue (default false).
         s.append("android_allow_resolution_scale = ").append(scale > 1).append('\n');
-        s.append("vsync = ").append(p.getBoolean("vsync", true)).append('\n');
+        s.append("vsync = ").append(false)  // FPS: no present cap.append('\n');
         int frameLimit = (int) Math.round(Double.parseDouble(p.getString("frame_limit", "0")));
         s.append("host_present_fps_limit = ").append(frameLimit).append('\n');
         s.append("swap_post_effect = ").append(q(p.getString("aa", "none"))).append('\n');
-        s.append("anisotropic_override = ").append(p.getString("aniso", "3")).append('\n');
+        s.append("anisotropic_override = ").append(1)  // FPS: min aniso.append('\n');
         // FM4 defaults async compilation off: a draw whose pipeline is still
         // compiling is dropped, and with vulkan_async_skip_incomplete_frames
         // the whole frame is never presented (device run 6: audio + menu,
@@ -220,7 +220,7 @@ final class RottrConfig {
         s.append("vulkan_allow_present_mode_immediate = false\n");
         s.append("vulkan_allow_present_mode_mailbox = false\n");
         // Render-target / EDRAM correctness
-        s.append("native_2x_msaa = true\n");
+        s.append("native_2x_msaa = false\n");  // FPS: GPU-bound, drop MSAA cost
         s.append("snorm16_render_target_full_range = true\n");
         s.append("non_seamless_cube_map = true\n");
         s.append("half_pixel_offset = true\n");
@@ -243,6 +243,13 @@ final class RottrConfig {
         s.append("clock_source_raw = false\n");
         s.append("store_shaders = true\n");
         s.append("xex_apply_patches = true\n");
+        // FPS: GPU-bound (97% GPU, 14% CPU at 15 FPS). Async submission,
+        // fence completion, pipeline prewarm, no present sleep spin.
+        s.append("vulkan_async_submission = true\n");
+        s.append("gpu_async_fence_completion = true\n");
+        s.append("vulkan_pipeline_prewarm_background = true\n");
+        s.append("host_present_sleep_spin = false\n");
+        s.append("fh1_msaa_2x = false\n");
         s.append("audio_mute = ").append(!p.getBoolean("sound", true)).append('\n');
         s.append("mnk_mode = true\n");
         s.append("fullscreen = true\n");
