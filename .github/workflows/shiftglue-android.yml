@@ -90,6 +90,7 @@ jobs:
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-notify.patch"
           # Diagnostic: sampled POLL logs for auto-save wait candidates.
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-poll.patch"
+          git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-overlapped.patch"
 
       - name: Restore Android compiler cache
         id: ccache-restore

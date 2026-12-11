@@ -1,0 +1,68 @@
+diff --git a/src/system/kernel_state.cpp b/src/system/kernel_state.cpp
+index 9ec90847..38e10be8 100644
+--- a/src/system/kernel_state.cpp
++++ b/src/system/kernel_state.cpp
+@@ -9,6 +9,7 @@
+  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
+  */
+ 
++#include <atomic>
+ #include <chrono>
+ #include <cstring>
+ #include <filesystem>
+@@ -29,6 +30,7 @@
+ #include <rex/system/kernel_module.h>
+ #include <rex/system/kernel_state.h>
+ #include <rex/system/function_dispatcher.h>
++#include <atomic>
+ #include <chrono>
+ #include <thread>
+ 
+@@ -1168,23 +1170,26 @@ void KernelState::CompleteOverlapped(uint32_t overlapped_ptr, X_RESULT result) {
+ void KernelState::CompleteOverlappedEx(uint32_t overlapped_ptr, X_RESULT result,
+                                        uint32_t extended_error, uint32_t length) {
+   auto ptr = memory()->TranslateVirtual(overlapped_ptr);
+-  XOverlappedSetResult(ptr, result);
++  // Xenia semantics: read event/routine before result (caller may reuse
++  // the overlapped once result changes), write result last, and leave
++  // the event unsignaled when a completion routine is present.
++  X_HANDLE event_handle = XOverlappedGetEvent(ptr);
++  uint32_t routine = XOverlappedGetCompletionRoutine(ptr);
+   XOverlappedSetExtendedError(ptr, extended_error);
+   XOverlappedSetLength(ptr, length);
+-  X_HANDLE event_handle = XOverlappedGetEvent(ptr);
+-  if (event_handle) {
++  std::atomic_thread_fence(std::memory_order_release);
++  XOverlappedSetResult(ptr, result);
++  if (event_handle && !routine) {
+     auto ev = object_table()->LookupObject<XEvent>(event_handle);
+     assert_not_null(ev);
+     if (ev) {
+       ev->Set(0, false);
+     }
+   }
+-  if (XOverlappedGetCompletionRoutine(ptr)) {
++  if (routine) {
+     X_HANDLE thread_handle = XOverlappedGetContext(ptr);
+     auto thread = object_table()->LookupObject<XThread>(thread_handle);
+     if (thread) {
+-      // Queue APC on the thread that requested the overlapped operation.
+-      uint32_t routine = XOverlappedGetCompletionRoutine(ptr);
+       thread->EnqueueApc(routine, result, length, overlapped_ptr);
+     }
+   }
+@@ -1250,6 +1255,14 @@ void KernelState::CompleteOverlappedDeferredEx(
+   auto ptr = memory()->TranslateVirtual(overlapped_ptr);
+   XOverlappedSetResult(ptr, X_ERROR_IO_PENDING);
+   XOverlappedSetContext(ptr, XThread::GetCurrentThreadHandle());
++  // Xenia resets the overlapped event when queueing deferred work, so a
++  // stale signal from a previous operation cannot wake the waiter early
++  // (or leave it thinking this operation already finished).
++  if (X_HANDLE event_handle = XOverlappedGetEvent(ptr)) {
++    if (auto ev = object_table()->LookupObject<XEvent>(event_handle)) {
++      ev->Reset();
++    }
++  }
+   auto global_lock = global_critical_region_.Acquire();
+   dispatch_queue_.push_back(
+       [this, completion_callback, overlapped_ptr, pre_callback, post_callback]() {
