@@ -90,6 +90,15 @@ else
   echo "Applied Android HUD patch"
 fi
 
+# Rise of the Tomb Raider colour fixes (colour grading volume, signed HDR resolve).
+color_patch="$repo/patches/rexglue-sdk-android-color.patch"
+if git -C "$sdk" apply --check -R "$color_patch" > /dev/null 2>&1; then
+  echo "Android colour patch already applied"
+else
+  git -C "$sdk" apply "$color_patch" || { echo "failed to apply $color_patch" >&2; exit 1; }
+  echo "Applied Android colour patch"
+fi
+
 # libadrenotools (custom Adreno driver loader), pinned.
 adrenotools_rev=8fae8ce
 adrenotools_dir="$proj/third_party/libadrenotools"

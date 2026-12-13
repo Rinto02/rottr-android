@@ -1,0 +1,68 @@
+# Rise of the Tomb Raider false/inverted colours: clamp (not clip) draws without depth or
+# stencil, and honour the signed k_16_16_16_16 HDR resolve. Ported from the findings in
+# phforner0/Xendroid-Plus PR #33.
+diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
+index b72912d..b22955e 100644
+--- a/src/gpu/xenos/draw_state.cpp
++++ b/src/gpu/xenos/draw_state.cpp
+@@ -786,7 +786,30 @@ ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x
+   bool is_depth = IsCopyingDepth();
+   ResolveEDRAMLayout edram_info = is_depth ? depth_edram_info : color_edram_info;
+   bool source_is_64bpp = !is_depth && color_edram_info.format_is_64bpp != 0;
+-  if (is_depth ||
++
++  // The full resolve shaders ignore copy_dest_number and always pack unsigned. Rise of the Tomb
++  // Raider resolves its HDR scene (k_16_16_16_16, -32...32) to a signed k_16_16_16_16 with
++  // exponent bias -5, which wrecks the colors when packed unsigned.
++  auto dest_info = copy_dest_info;
++  bool signed_hdr =
++      !is_depth &&
++      static_cast<xenos::ColorRenderTargetFormat>(color_edram_info.format) ==
++          xenos::ColorRenderTargetFormat::k_16_16_16_16 &&
++      static_cast<xenos::TextureFormat>(copy_dest_info.copy_dest_format) ==
++          xenos::TextureFormat::k_16_16_16_16 &&
++      copy_dest_info.copy_dest_number == xenos::SurfaceNumberFormat::kSignedRepeatingFraction &&
++      copy_dest_info.copy_dest_exp_bias == -5;
++  // With one sample, the signed result has exactly the EDRAM bits, so copy them raw.
++  bool signed_hdr_raw =
++      signed_hdr &&
++      xenos::IsSingleCopySampleSelected(copy_dest_coordinate_info.copy_sample_select);
++  if (signed_hdr && !signed_hdr_raw) {
++    // Averaged samples need the full shader. 0...1 packed unsigned with half the scale matches
++    // the positive half of the signed encoding (negative values clamp to 0).
++    dest_info.copy_dest_exp_bias = -6;
++  }
++
++  if (is_depth || signed_hdr_raw ||
+       (!copy_dest_info.copy_dest_exp_bias &&
+        xenos::IsSingleCopySampleSelected(copy_dest_coordinate_info.copy_sample_select) &&
+        xenos::IsColorResolveFormatBitwiseEquivalent(
+@@ -825,7 +848,7 @@ ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x
+ 
+   constants_out.dest_relative.edram_info = edram_info;
+   constants_out.dest_relative.coordinate_info = coordinate_info;
+-  constants_out.dest_relative.dest_info = copy_dest_info;
++  constants_out.dest_relative.dest_info = dest_info;
+   constants_out.dest_relative.dest_coordinate_info = copy_dest_coordinate_info;
+   constants_out.dest_base = copy_dest_base;
+ 
+diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
+index 751f808..300ee0b 100644
+--- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
++++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
+@@ -1202,8 +1202,14 @@ bool VulkanPipelineCache::GetCurrentStateDescription(
+   description_out.primitive_topology = primitive_topology;
+   description_out.primitive_restart = primitive_processing_result.host_primitive_reset_enabled;
+ 
++  // The Xenos draws rectangles that neither test nor write depth or stencil even when they lie
++  // outside the depth range. Rise of the Tomb Raider fills its 32x32x32 color grading volume with
++  // full screen rectangles at Z = -9: clipped away on the host, the volume holds leftover EDRAM
++  // data and the whole 3D picture comes out in false colors. Clamp those draws instead.
+   description_out.depth_clamp_enable =
+-      device_properties.depthClamp && regs.Get<xenos::reg::PA_CL_CLIP_CNTL>().clip_disable;
++      device_properties.depthClamp &&
++      (regs.Get<xenos::reg::PA_CL_CLIP_CNTL>().clip_disable ||
++       (!normalized_depth_control.z_enable && !normalized_depth_control.stencil_enable));
+ 
+   // Tessellated patch draws are always polygonal, even when the major mode is not explicit.
+   bool primitive_polygonal = tessellated ? true : draw_state::IsPrimitivePolygonal(regs);
