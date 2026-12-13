@@ -20,7 +20,28 @@ final class RottrConfig {
     private RottrConfig() {}
 
     static SharedPreferences prefs(Context c) {
-        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        // COLOR_CLEAN_V2 one-time migration: stale graphics prefs from the
+        // color-hack era (fast readback = proven 2-5 FPS, gamma toggles,
+        // executor, fsi, 2x scale...) must not override clean defaults.
+        // ISO selection, controls, sound and saves are untouched. An
+        // auto-selected bundled Turnip (never chosen by the user) is
+        // dropped to the system driver, which the user found glitch-free.
+        if (isShiftGlue(c) && p.getInt("sg_config_version", 0) < 2) {
+            SharedPreferences.Editor e = p.edit();
+            for (String k : new String[] {"resolve_readback", "rt_path", "gamma_unorm16",
+                    "gamma_srgb", "bypass_gamma", "async_shader", "sparse_mem", "dyn_render",
+                    "occlusion", "native_msaa", "native_executor", "aa", "res_scale",
+                    "frame_limit", "vsync", "aniso", "resolution"}) {
+                e.remove(k);
+            }
+            if (!p.getBoolean("driver_chosen", false)) {
+                e.putString("custom_driver", "").putString("custom_driver_lib", "")
+                        .putBoolean("driver_chosen", true);
+            }
+            e.putInt("sg_config_version", 2).commit();
+        }
+        return p;
     }
 
     private static String q(String v) {
@@ -56,7 +77,7 @@ final class RottrConfig {
         put(s, "gpu.xenos.readback_resolve", q(rr));
         put(s, "gpu.vulkan.readback_resolve", String.valueOf(!rr.equals("none")));
         put(s, "gpu.xenos.direct_host_resolve", String.valueOf(p.getBoolean("direct_resolve", true)));
-        put(s, "gpu.xenos.gamma_render_target_as_unorm16", String.valueOf(p.getBoolean("gamma_unorm16", true)));
+        put(s, "gpu.xenos.gamma_render_target_as_unorm16", "true");
         String res = p.getString("resolution", "1280x720");
         String[] wh = res.split("x");
         if (wh.length == 2) {
@@ -136,13 +157,13 @@ final class RottrConfig {
         s.append("gpu_backend = \"vulkan\"\n");
         String rt = p.getString("rt_path", "fbo");
         if (!rt.equals("auto")) s.append("render_target_path_vulkan = ").append(q(rt)).append('\n');
-        String rr = p.getString("resolve_readback", "fast");
+        String rr = p.getString("resolve_readback", "none");
         s.append("readback_resolve = ").append(q(rr)).append('\n');
         s.append("vulkan_readback_resolve = ").append(!rr.equals("none")).append('\n');
-        // Color test: UNORM16 gamma targets gave purple/green-shifted
-        // backgrounds on ROTTR; use sRGB gamma targets instead.
-        s.append("gamma_render_target_as_unorm16 = ")
-                .append(p.getBoolean("gamma_unorm16", true)).append('\n');
+        // COLOR_CLEAN_V2: gamma hardcoded to SDK/Xenia values, no launcher
+        // toggles, stale prefs purged -- gamma cannot defect colours again.
+        s.append("gamma_render_target_as_unorm16 = true\n");
+        s.append("vulkan_direct_host_resolve = false\n");
         String res = p.getString("resolution", "1280x720");
         String[] wh = res.split("x");
         if (wh.length == 2) {
@@ -179,7 +200,7 @@ final class RottrConfig {
         // the presented frame stays stuck/glitching while the game runs
         // behind it (menu sounds, 3300 draws/frame). Use the generic
         // render-target-cache path instead.
-        s.append("texture_gamma_host_srgb = ").append(p.getBoolean("gamma_srgb", false)).append('\n');
+        s.append("texture_gamma_host_srgb = false\n");
         s.append("vulkan_fh1_native_executor = ").append(p.getBoolean("native_executor", false)).append('\n');
         // ROTTR waits past the auto-save notice with no file I/O after
         // START; it may be waiting on profile/sign-in state. Report a
@@ -256,7 +277,6 @@ final class RottrConfig {
         // FPS: GPU-bound (97% GPU, 14% CPU at 15 FPS). Async submission,
         // fence completion, pipeline prewarm, no present sleep spin.
         s.append("vulkan_async_submission = true\n");
-        s.append("gpu_async_fence_completion = true\n");
         s.append("vulkan_pipeline_prewarm_background = true\n");
         s.append("host_present_sleep_spin = false\n");
         s.append("fh1_msaa_2x = false\n");

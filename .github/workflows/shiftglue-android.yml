@@ -97,11 +97,11 @@ jobs:
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-overlapped-poll.patch"
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-kernel-parity.patch"
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-swizzle-diag.patch"
-          git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-copy-gates.patch"
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-direct-host.patch"
-          # ROTTR false colours (XenDroid+ PR #33): depth-clamp no-depth draws
-          # (colour grading volume at Z=-9) + signed HDR resolve. After
-          # copy-gates/direct-host, whose paths it is adapted to.
+          # ROTTR false colours (XenDroid+ PR #33, COLOR_CLEAN_V2): depth-clamp
+          # no-depth draws + signed HDR resolve on PRISTINE draw.cpp. The old
+          # copy-gates patch is removed (stacked hacks washed the picture
+          # white); direct-host stays patched but disabled in config.
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-color.patch"
 
       - name: Restore Android compiler cache

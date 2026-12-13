@@ -214,18 +214,15 @@ public class RottrLauncher extends Activity {
                 new String[] {"No limit", "30 FPS smooth", "40 FPS", "60 FPS"}, new String[] {"0", "30", "40", "60"}));
         l.addView(toggle("VSync", "Wait for display refresh", "vsync", false));
         // XenDroid graphics features that map to ROTTR engine cvars.
-        l.addView(choice("Resolve readback", "resolve_readback", "fast",
+        l.addView(choice("Resolve readback", "resolve_readback", "none",
                 new String[] {"None (fastest, may break scene)", "Fast", "Full (slowest, most correct)"},
                 new String[] {"none", "fast", "full"}));
-        l.addView(toggle("Gamma target UNORM16", "Off = sRGB gamma targets (color test)",
-                "gamma_unorm16", false));
         l.addView(toggle("Async shader compilation", "Smoother loading, may skip draws",
                 "async_shader", false));
-        l.addView(toggle("Sparse shared memory", "XenDroid default on", "sparse_mem", true));
+        l.addView(toggle("Sparse shared memory", "Off by default on this device", "sparse_mem", false));
         l.addView(toggle("Dynamic rendering", "Vulkan dynamic rendering path", "dyn_render", true));
         l.addView(toggle("Occlusion queries", "Host occlusion queries", "occlusion", true));
         l.addView(toggle("Native 2x MSAA", "Better edges, heavy GPU cost", "native_msaa", false));
-        l.addView(toggle("Gamma textures sRGB", "Host sRGB gamma texture path (color test)", "gamma_srgb", false));
         l.addView(toggle("Native executor", "ROTTR engine fast path (graphics test)", "native_executor", false));
         l.addView(toggle("GPU turbo clocks", "Force max GPU clocks", "gpu_turbo", true));
 
