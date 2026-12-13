@@ -74,7 +74,7 @@ assets_arg=""
   --manifest "$out/AndroidManifest.xml" \
   --min-sdk-version "$min_sdk" --target-sdk-version "$target_sdk" \
   --compile-sdk-version-code "$compile_sdk" \
-  --version-code 4 --version-name 0.4-sg \
+  --version-code 5 --version-name 0.4.1-sg \
   $assets_arg \
   "$out/res.zip"
 

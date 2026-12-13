@@ -185,6 +185,12 @@ public class RottrLauncher extends Activity {
         l.addView(iso);
         l.addView(row("All files access", hasAllFiles() ? "Granted" : "Not granted - tap to open settings",
                 v -> requestAllFiles()));
+        l.addView(row("Clear game selection", "Forget the picked ISO/xex only; files and saves stay",
+                v -> {
+                    prefs.edit().remove("iso_path").remove("sg_game_root").apply();
+                    IsoExtractor.log("selection cleared by user");
+                    show("options");
+                }));
 
         l.addView(section("GRAPHICS"));
         ensureBundledDriver();
@@ -631,14 +637,24 @@ public class RottrLauncher extends Activity {
                     + "(not from Recent/Downloads shortcuts).", Toast.LENGTH_LONG).show();
             return;
         }
-        prefs.edit().putString("iso_path", path).apply();
+        if (getPackageName().endsWith(".sg")) {
+            String err = selectionError(new File(path));
+            IsoExtractor.log("pick " + path + (err == null ? " OK" : " REJECTED: " + err));
+            if (err != null) { isoError(err); return; }
+        }
+        prefs.edit().putString("iso_path", path).remove("sg_game_root").apply();
         if (isoSub != null) isoSub.setText(path);
     }
 
     private static String pathFromUri(Uri uri) {
         try {
-            if (!"com.android.externalstorage.documents".equals(uri.getAuthority())) return null;
             String id = DocumentsContract.getDocumentId(uri);
+            // Downloads provider raw path (HyperOS/Files Recent picks).
+            if (id.startsWith("raw:")) return id.substring(4);
+            if (!"com.android.externalstorage.documents".equals(uri.getAuthority())) {
+                IsoExtractor.log("picker authority rejected: " + uri.getAuthority() + " id=" + id);
+                return null;
+            }
             int c = id.indexOf(':');
             if (c < 0) return null;
             String vol = id.substring(0, c);
@@ -672,40 +688,118 @@ public class RottrLauncher extends Activity {
         }
     }
 
+    private void isoError(String msg) {
+        IsoExtractor.log("ERROR " + msg);
+        new AlertDialog.Builder(this).setTitle("ISO boot - cannot start")
+                .setMessage(msg + "\n\nLog: " + IsoExtractor.LOG_PATH)
+                .setPositiveButton("OK", null).show();
+    }
+
+    /** Null if f is a usable SG selection (ISO, default.xex, folder with it). */
+    private String selectionError(File f) {
+        if (!f.exists()) return "Game selection does not exist: " + f.getAbsolutePath();
+        if (!f.canRead()) return "Game selection is not readable (grant All files access): "
+                + f.getAbsolutePath();
+        if (f.isDirectory()) {
+            return new File(f, "default.xex").isFile() ? null
+                    : "Folder has no default.xex: " + f.getAbsolutePath();
+        }
+        if (f.getName().equalsIgnoreCase("default.xex")) return null;
+        IsoExtractor.Probe probe = IsoExtractor.probe(f);
+        return probe.valid ? null : probe.detail;
+    }
+
     private void start() {
-        if (!hasAllFiles() && !askedPermission) {
-            askedPermission = true;
+        if (!hasAllFiles()) {
             Toast.makeText(this, "Allow \"All files access\", press back, then tap START again.",
                     Toast.LENGTH_LONG).show();
             requestAllFiles();
             return;
         }
+        if (getPackageName().endsWith(".sg")) { startShiftGlue(); return; }
         String iso = prefs.getString("iso_path", "");
         if (!iso.isEmpty()) {
             File image = new File(iso);
-            // ShiftGlue: selection may be an ISO (extracted once, then
-            // booted like an emulator), the extracted folder, or its
-            // default.xex.
-            boolean ok = getPackageName().endsWith(".sg")
-                    ? image.canRead() && (image.isFile() || image.isDirectory())
-                    : image.isFile() && image.canRead();
-            if (!ok) {
+            if (!(image.isFile() && image.canRead())) {
                 Toast.makeText(this, "Game selection is missing or unreadable: " + iso,
                         Toast.LENGTH_LONG).show();
                 return;
             }
         }
-        if (getPackageName().endsWith(".sg")) {
-            File isoFile = selectedIso(iso);
-            if (isoFile != null && !IsoExtractor.isExtracted(isoFile)) {
-                extractIsoThenStart(isoFile);
+        launchGame();
+    }
+
+    // ISO_BOOT_V2: never silent. A selected/default ISO is probed loudly;
+    // an invalid one aborts with the exact probe result instead of booting
+    // some stale folder. sg_game_root records the resolved folder type so
+    // the config never guesses from the file extension.
+    private void startShiftGlue() {
+        String sel = prefs.getString("iso_path", "");
+        IsoExtractor.log("START selection='" + sel + "' allFiles=" + hasAllFiles());
+        if (!sel.isEmpty()) {
+            File f = new File(sel);
+            if (!f.exists() && sel.toLowerCase(java.util.Locale.US).endsWith(".iso")
+                    && IsoExtractor.hasExtractedMarker()) {
+                IsoExtractor.log("selection gone, booting already-extracted ISO");
+                prefs.edit().putString("sg_game_root", IsoExtractor.EXTRACTED_DIR).apply();
+                launchGame();
                 return;
             }
-            if (isoFile != null && iso.isEmpty()) {
-                prefs.edit().putString("iso_path", isoFile.getAbsolutePath()).apply();
+            String err = selectionError(f);
+            if (err != null) {
+                isoError(err + "\n\nRe-pick the ISO, or Options > Clear game selection.");
+                return;
+            }
+            if (f.isDirectory()) {
+                prefs.edit().putString("sg_game_root", f.getAbsolutePath()).apply();
+                launchGame();
+            } else if (f.getName().equalsIgnoreCase("default.xex")) {
+                prefs.edit().putString("sg_game_root", f.getParent()).apply();
+                launchGame();
+            } else {
+                bootIso(f);
+            }
+            return;
+        }
+        // No selection: any ISO in ROTTR/ (rottr.iso first), even when an
+        // extracted default.xex also sits there -- the old code silently
+        // suppressed the ISO in exactly that common setup.
+        File rottr = new File("/storage/emulated/0/ROTTR");
+        File[] files = rottr.listFiles();
+        java.util.List<File> isos = new java.util.ArrayList<>();
+        File preferred = null;
+        if (files != null) {
+            for (File f : files) {
+                if (f.isFile() && f.getName().toLowerCase(java.util.Locale.US).endsWith(".iso")) {
+                    isos.add(f);
+                    if (f.getName().equalsIgnoreCase("rottr.iso")) preferred = f;
+                }
             }
         }
-        launchGame();
+        if (preferred == null && isos.size() > 1) {
+            isoError("Several ISOs in ROTTR/ and none named rottr.iso: " + isos
+                    + "\n\nOptions > Choose ISO file.");
+            return;
+        }
+        File iso = preferred != null ? preferred : (isos.isEmpty() ? null : isos.get(0));
+        if (iso == null) {
+            IsoExtractor.log("no selection, no ISO in ROTTR/: native default folder");
+            prefs.edit().remove("sg_game_root").apply();
+            launchGame();
+            return;
+        }
+        String err = selectionError(iso);
+        if (err != null) { isoError(err); return; }
+        bootIso(iso);
+    }
+
+    private void bootIso(File isoFile) {
+        IsoExtractor.log("boot ISO " + isoFile.getAbsolutePath()
+                + " extracted=" + IsoExtractor.isExtracted(isoFile));
+        prefs.edit().putString("iso_path", isoFile.getAbsolutePath())
+                .putString("sg_game_root", IsoExtractor.EXTRACTED_DIR).apply();
+        if (IsoExtractor.isExtracted(isoFile)) launchGame();
+        else extractIsoThenStart(isoFile);
     }
 
     private void launchGame() {
@@ -716,20 +810,6 @@ public class RottrLauncher extends Activity {
         }
         prefs.edit().commit();
         startActivity(new Intent(this, RottrActivity.class));
-    }
-
-    /** Selected ISO file, or the default-location ISO when nothing is selected. */
-    private File selectedIso(String iso) {
-        if (!iso.isEmpty()) {
-            File f = new File(iso);
-            return IsoExtractor.isIso(f) ? f : null;
-        }
-        File def = new File("/storage/emulated/0/ROTTR/rottr.iso");
-        if (IsoExtractor.isIso(def)
-                && !new File("/storage/emulated/0/ROTTR/default.xex").isFile()) {
-            return def;
-        }
-        return null;
     }
 
     private void extractIsoThenStart(File isoFile) {
@@ -757,8 +837,9 @@ public class RottrLauncher extends Activity {
             } catch (Throwable t) {
                 runOnUiThread(() -> {
                     dialog.dismiss();
-                    Toast.makeText(this, "ISO extraction failed: " + t.getMessage(),
-                            Toast.LENGTH_LONG).show();
+                    isoError("ISO extraction failed: "
+                            + (t.getMessage() != null ? t.getMessage() : t.toString())
+                            + "\n\nProgress is kept; tap START to resume.");
                 });
             }
         }, "iso-extract").start();

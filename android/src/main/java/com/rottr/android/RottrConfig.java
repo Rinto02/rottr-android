@@ -125,7 +125,10 @@ final class RottrConfig {
         String iso = p.getString("iso_path", "");
         // ISO boot: launcher extracts the ISO to ROTTR/extracted first;
         // the SDK boots from that folder, never from the image itself.
-        if (!iso.isEmpty()) {
+        String resolved = p.getString("sg_game_root", "");
+        if (!resolved.isEmpty()) {
+            s.append("game_data_root = ").append(q(resolved)).append('\n');
+        } else if (!iso.isEmpty()) {
             String root = iso.toLowerCase(java.util.Locale.US).endsWith(".iso")
                     ? IsoExtractor.EXTRACTED_DIR : iso;
             s.append("game_data_root = ").append(q(root)).append('\n');

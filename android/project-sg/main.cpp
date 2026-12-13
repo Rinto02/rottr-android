@@ -71,16 +71,21 @@ std::filesystem::path ResolveGameFolder(const std::filesystem::path& configured)
       return configured;
     }
     if (std::filesystem::is_regular_file(configured, ec)) {
-      // ISO boot: launcher extracts the image to ROTTR/extracted.
+      // An explicit default.xex means its own folder, never a stale
+      // ROTTR/extracted. Any other file is an ISO the launcher extracted.
+      if (configured.filename() == "default.xex" &&
+          HasDefaultXex(configured.parent_path())) {
+        return configured.parent_path();
+      }
       const std::filesystem::path extracted =
           std::filesystem::path(kGameFolder) / "extracted";
       if (HasDefaultXex(extracted)) {
         return extracted;
       }
-      if (HasDefaultXex(configured.parent_path())) {
-        return configured.parent_path();
-      }
     }
+    // Configured but invalid: return it so the SDK error names it, instead
+    // of silently booting an arbitrary ROTTR subfolder (ISO_BOOT_V2).
+    return configured;
   }
   const std::filesystem::path root(kGameFolder);
   if (HasDefaultXex(root)) {
