@@ -4,7 +4,7 @@
      com.rottr.android on purpose: the native JNI symbol
      Java_com_rottr_android_RottrActivity_nativeGuestFps depends on it, and the
      activities below are fully qualified.
-     No versionCode/versionName here on purpose: aapt2 --version-code only injects
+     No versionCode/versionName here on purpose: aapt2 version-code flag only injects
      when the manifest has none, and CI passes an always-increasing code so updates
      install in place (run 80 APK proved the hardcoded 3/0.3 won over the CI flags).
      The APK ships no game data. The game is read from /storage/emulated/0/ROTTR/
