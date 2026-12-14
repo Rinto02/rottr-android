@@ -80,7 +80,7 @@ mkdir -p "$out/classes" "$out/dex" "$out/apk/lib/arm64-v8a"
 # 2. Java (SDL3's activity) -> classes -> dex.
 find "$here/src/main/java" -name '*.java' > "$out/sources.txt"
 javac -nowarn -encoding UTF-8 -source 17 -target 17 -classpath "$jar" \
-  -d "$out/classes" @"$out/sources.txt" 2> "$out/javac.log"
+  -d "$out/classes" @"$out/sources.txt" 2> "$out/javac.log" || { cat "$out/javac.log" >&2; exit 1; }
 find "$out/classes" -name '*.class' > "$out/classes.txt"
 "$bt/d8" --lib "$jar" --min-api "$min_sdk" --output "$out/dex" @"$out/classes.txt"
 

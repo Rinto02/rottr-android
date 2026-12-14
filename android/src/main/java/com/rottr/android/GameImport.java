@@ -33,8 +33,6 @@ final class GameImport {
     static final String SHARED = "/storage/emulated/0/ROTTR";
     private static final String MANIFEST = "game-import.txt";
 
-    private GameImport() {}
-
     interface Progress {
         void update(String file, long done, long total, long bytesPerSecond);
     }
