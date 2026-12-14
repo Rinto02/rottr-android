@@ -9,11 +9,13 @@ plugins {
 }
 
 android {
+    // Java namespace stays com.rottr.android (JNI symbol in android/project/main.cpp);
+    // only the applicationId is com.rottr.recomp.android, so the PC port co-installs.
     namespace 'com.rottr.android'
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.rottr.android'
+        applicationId 'com.rottr.recomp.android'
         minSdk 28
         targetSdk 36
         versionCode 2

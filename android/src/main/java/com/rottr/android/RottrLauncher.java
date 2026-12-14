@@ -635,7 +635,7 @@ public class RottrLauncher extends Activity {
             try {
                 startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
             } catch (Throwable ignored) {
-                Toast.makeText(this, "Open Settings > Apps > ROTTR Recompiled > Permissions", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "Open Settings > Apps > ROTTR Recomp > Permissions", Toast.LENGTH_LONG).show();
             }
         }
     }

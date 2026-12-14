@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The APK ships no game data. The game is read from /storage/emulated/0/ROTTR/
+<!-- Package com.rottr.recomp.android (Xbox static recomp), distinct from the PC
+     port com.rottr.android so both install side by side. Java classes stay in
+     com.rottr.android on purpose: the native JNI symbol
+     Java_com_rottr_android_RottrActivity_nativeGuestFps depends on it, and the
+     activities below are fully qualified.
+     The APK ships no game data. The game is read from /storage/emulated/0/ROTTR/
      (rottr.iso), which needs all-files access. No title update is mounted. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.rottr.android"
+    package="com.rottr.recomp.android"
     android:versionCode="3"
     android:versionName="0.3">
 
@@ -33,14 +38,14 @@
         android:largeHeap="true"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="ROTTR Recompiled"
+        android:label="ROTTR Recomp"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <!-- SDL3's Java activity loads libSDL3.so and libmain.so and calls SDL_main. -->
         <activity
             android:name="com.rottr.android.RottrLauncher"
             android:exported="true"
-            android:label="ROTTR Recompiled"
+            android:label="ROTTR Recomp"
             android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -53,7 +58,7 @@
             android:alwaysRetainTaskState="true"
             android:configChanges="layoutDirection|locale|fontScale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:exported="true"
-            android:label="ROTTR Recompiled"
+            android:label="ROTTR Recomp"
             android:launchMode="singleInstance"
             android:process=":game"
             android:preferMinimalPostProcessing="true"
