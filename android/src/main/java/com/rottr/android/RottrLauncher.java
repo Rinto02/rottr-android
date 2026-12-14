@@ -190,10 +190,6 @@ public class RottrLauncher extends Activity {
         View drv = row("Custom GPU driver", driverLabel(), v -> driverDialog());
         driverSub = (TextView) ((LinearLayout) drv).getChildAt(1);
         l.addView(drv);
-        l.addView(choice("Render target path", "rt_path", "fbo",
-                new String[] {"Framebuffer objects (compatible)", "Fragment shader interlock (needs GPU support)",
-                    "Auto (let the engine choose)"},
-                new String[] {"fbo", "fsi", "auto"}));
         l.addView(choice("Resolution", "resolution", "1280x720",
                 new String[] {"960 x 540 (fastest)", "1280 x 720 (default)", "1920 x 1080 (heavy)"},
                 new String[] {"960x540", "1280x720", "1920x1080"}));
@@ -201,17 +197,22 @@ public class RottrLauncher extends Activity {
                 new String[] {"1x (native Xbox 360)", "2x (very heavy)"}, new String[] {"1", "2"}));
         l.addView(choice("Anti-aliasing", "aa", "none",
                 new String[] {"Off", "FXAA", "FXAA extreme"}, new String[] {"none", "fxaa", "fxaa_extreme"}));
-        l.addView(choice("Anisotropic filtering", "aniso", "3",
-                new String[] {"Off", "2x", "4x", "8x"}, new String[] {"0", "2", "3", "4"}));
+        l.addView(choice("Anisotropic filtering", "aniso_v2", "1",
+                new String[] {"Off", "1x (fast)", "2x", "4x", "8x"}, new String[] {"0", "1", "2", "3", "4"}));
         l.addView(choice("Frame limit", "frame_limit", "0",
                 new String[] {"No limit", "30 FPS", "60 FPS"}, new String[] {"0", "30", "60"}));
-        l.addView(toggle("VSync", "Wait for display refresh", "vsync", true));
+        l.addView(toggle("VSync", "Wait for display refresh", "vsync_v2", false));
 
-        l.addView(section("PERFORMANCE"));
         l.addView(toggle("Asynchronous shader compilation",
-                "Compile shaders in the background; less stutter, brief glitches", "async_shaders", true));
-        l.addView(toggle("Fast mode: skip GPU readbacks",
-                "Less CPU/GPU sync; may break effects that read GPU data", "skip_readback", false));
+                "Compile shaders in the background; less stutter, brief glitches", "async_shaders_v2", false));
+        l.addView(toggle("Skip incomplete frames",
+                "With async shaders, hide frames still compiling. Can freeze the picture",
+                "skip_incomplete", false));
+        l.addView(toggle("GPU memexport readback",
+                "Accurate GPU-written data, but CPU/GPU sync. Turn on only if effects break",
+                "memexport_readback", false));
+        l.addView(toggle("Use extracted game folder",
+                "Boot ROTTR/extracted instead of the ISO, when it exists", "use_extracted", false));
         l.addView(toggle("Host occlusion queries",
                 "Accurate visibility, but very slow. Turn on only if lights show through walls",
                 "occlusion_exact", false));
@@ -222,20 +223,10 @@ public class RottrLauncher extends Activity {
                 new String[] {"auto", "low", "balanced", "high", "max"}));
         l.addView(choice("Pipeline compile threads", "pipeline_threads", "-1",
                 new String[] {"Automatic", "2 threads", "4 threads"}, new String[] {"-1", "2", "4"}));
-        l.addView(section("COMPATIBILITY (try if the picture is wrong)"));
         l.addView(toggle("Sparse shared memory", "Off is safer on Adreno; turn on only to compare",
                 "sparse", false));
-        l.addView(choice("Resolve readback", "resolve_readback", "none",
-                new String[] {"None (fast, default)", "Fast", "Some", "Full (slow, most compatible)"},
-                new String[] {"none", "fast", "some", "full"}));
-        l.addView(toggle("Direct host resolve", "Off copies render results through memory (slower)",
-                "direct_resolve", true));
-        l.addView(toggle("Gamma targets as 16-bit", "Turn off to use sRGB targets instead",
-                "gamma_unorm16", true));
-        l.addView(toggle("Bypass gamma ramp", "Colour test: turn on if the whole picture is one tint",
-                "bypass_gamma", false));
-        l.addView(toggle("Dynamic rendering", "Turn off if the picture is flat or garbled",
-                "dyn_render", true));
+        l.addView(toggle("Dynamic rendering", "Off matches the proven correct-colour launch",
+                "dyn_render_v2", false));
         l.addView(toggle("Performance HUD", "Opens the SDK debug overlay a few seconds after start; "
                 + "tap HUD in game to toggle", "hud", false));
 
