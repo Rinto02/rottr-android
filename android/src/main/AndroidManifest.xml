@@ -4,12 +4,13 @@
      com.rottr.android on purpose: the native JNI symbol
      Java_com_rottr_android_RottrActivity_nativeGuestFps depends on it, and the
      activities below are fully qualified.
+     No versionCode/versionName here on purpose: aapt2 --version-code only injects
+     when the manifest has none, and CI passes an always-increasing code so updates
+     install in place (run 80 APK proved the hardcoded 3/0.3 won over the CI flags).
      The APK ships no game data. The game is read from /storage/emulated/0/ROTTR/
      (rottr.iso), which needs all-files access. No title update is mounted. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.rottr.recomp.android"
-    android:versionCode="3"
-    android:versionName="0.3">
+    package="com.rottr.recomp.android">
 
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36" />
 
