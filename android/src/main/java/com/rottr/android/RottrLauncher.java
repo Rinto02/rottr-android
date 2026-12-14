@@ -220,7 +220,7 @@ public class RottrLauncher extends Activity {
         l.addView(toggle("Async shader compilation", "Smoother loading, may skip draws",
                 "async_shader", false));
         l.addView(toggle("Sparse shared memory", "Off by default on this device", "sparse_mem", false));
-        l.addView(toggle("Dynamic rendering", "Vulkan dynamic rendering path", "dyn_render", true));
+        l.addView(toggle("Dynamic rendering", "Vulkan dynamic rendering path (off = correct main)", "dyn_render", false));
         l.addView(toggle("Occlusion queries", "Host occlusion queries", "occlusion", true));
         l.addView(toggle("Native 2x MSAA", "Better edges, heavy GPU cost", "native_msaa", false));
         l.addView(toggle("Native executor", "ROTTR engine fast path (graphics test)", "native_executor", false));

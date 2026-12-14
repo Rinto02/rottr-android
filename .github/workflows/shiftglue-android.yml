@@ -103,6 +103,7 @@ jobs:
           # copy-gates patch is removed (stacked hacks washed the picture
           # white); direct-host stays patched but disabled in config.
           git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-color.patch"
+          git -C sg apply "$GITHUB_WORKSPACE/patches/shiftglue-sdk-color-v3.patch"
 
       - name: Restore Android compiler cache
         id: ccache-restore

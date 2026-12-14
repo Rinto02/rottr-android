@@ -1,0 +1,93 @@
+# COLOR_V3: fix inverted EDRAM gamma ownership-transfer conversion (SG had
+# LinearToPWLGamma/PWLGammaToLinear backwards vs Xenia; plain->gamma
+# double-encoded, byte 64->192 = washed white) + loud markers: effective
+# rt path/gamma/dynamic/signs, actual 256-entry swap table, 3d-as-2d bind.
+# Applies after shiftglue-sdk-color.patch.
+diff --git a/src/graphics/vulkan/command_processor.cpp b/src/graphics/vulkan/command_processor.cpp
+index 7ad8404b..5bd1780a 100644
+--- a/src/graphics/vulkan/command_processor.cpp
++++ b/src/graphics/vulkan/command_processor.cpp
+@@ -4531,6 +4531,15 @@ void VulkanCommandProcessor::IssueSwapImpl(uint32_t frontbuffer_ptr, uint32_t fr
+                                     VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
+                                     VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, false);
+           }
++          if (!use_pwl_gamma_ramp) {
++            const reg::DC_LUT_30_COLOR* color_v3_table = gamma_ramp_256_entry_table();
++            REXGPU_WARN(
++                "COLOR_V3 swap frontbuffer={} ramp=table256 t0={:08X} t16={:08X} "
++                "t32={:08X} t64={:08X} t128={:08X} t192={:08X} t255={:08X}",
++                uint32_t(frontbuffer_format), color_v3_table[0].value, color_v3_table[16].value,
++                color_v3_table[32].value, color_v3_table[64].value, color_v3_table[128].value,
++                color_v3_table[192].value, color_v3_table[255].value);
++          }
+           // The device-local, but not host-visible, gamma ramp buffer doesn't
+           // have per-frame sets of gamma ramps.
+           gamma_ramp_frame_index_ref = gamma_ramp_has_upload_buffer ? 0 : swap_frame_index;
+diff --git a/src/graphics/vulkan/render_target_cache.cpp b/src/graphics/vulkan/render_target_cache.cpp
+index de137e1b..cb96e28e 100644
+--- a/src/graphics/vulkan/render_target_cache.cpp
++++ b/src/graphics/vulkan/render_target_cache.cpp
+@@ -42,6 +42,8 @@ REXCVAR_DEFINE_STRING(render_target_path_vulkan, "", "GPU/Vulkan",
+                       "Vulkan render target implementation path")
+     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+ 
++REXCVAR_DECLARE(bool, spirv_specialize_texture_signs);
++
+ REXCVAR_DEFINE_BOOL(vulkan_direct_host_resolve, true, "GPU/Vulkan",
+                     "Resolve single-owner color surfaces directly from the host "
+                     "render target image to guest memory (XenDroid direct-host "
+@@ -253,6 +255,12 @@ bool VulkanRenderTargetCache::Initialize(uint32_t shared_memory_binding_count) {
+       VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT;
+   bool gamma_render_target_as_unorm16_requested =
+       path_ == Path::kHostRenderTargets && REXCVAR_GET(gamma_render_target_as_unorm16);
++  REXGPU_WARN(
++      "COLOR_V3 rt_path={} gamma_unorm16_effective={} dynamic_rendering={} "
++      "spirv_specialize_texture_signs={} gpu_3d_to_2d_texture={}",
++      path_ == Path::kHostRenderTargets ? "host" : "fsi",
++      gamma_render_target_as_unorm16_requested, REXCVAR_GET(vulkan_dynamic_rendering),
++      REXCVAR_GET(spirv_specialize_texture_signs), REXCVAR_GET(gpu_3d_to_2d_texture));
+   VkFormatProperties depth_unorm24_properties;
+   ifn.vkGetPhysicalDeviceFormatProperties(physical_device, VK_FORMAT_D24_UNORM_S8_UINT,
+                                           &depth_unorm24_properties);
+@@ -3534,12 +3542,23 @@ VkShaderModule VulkanRenderTargetCache::GetTransferShader(TransferShaderKey key)
+                       dest_color_format == xenos::ColorRenderTargetFormat::k_8_8_8_8_GAMMA)) {
+             if (source_color_format != dest_color_format) {
+               // Color space conversion between k_8_8_8_8 and
+-              // k_8_8_8_8_GAMMA.
+-              if (dest_color_format != xenos::ColorRenderTargetFormat::k_8_8_8_8) {
++              // k_8_8_8_8_GAMMA. COLOR_V3: this was INVERTED vs Xenia.
++              // The gamma resource is stored LINEAR in the unorm16 host
++              // render target; plain holds gamma bytes. Encoding again on
++              // plain -> gamma double-encodes (byte 64 -> 192, 32 -> 160):
++              // washed white with crushed contrast.
++              REXGPU_WARN("COLOR_V3 transfer src={} dst={} conversion={}",
++                          uint32_t(source_color_format), uint32_t(dest_color_format),
++                          dest_color_format == xenos::ColorRenderTargetFormat::k_8_8_8_8
++                              ? "linear_to_gamma"
++                              : "gamma_to_linear");
++              if (dest_color_format == xenos::ColorRenderTargetFormat::k_8_8_8_8) {
++                // Gamma source (linear storage) -> plain dest (gamma bytes).
+                 for (uint32_t i = 0; i < 3; ++i) {
+                   source_color[0][i] = LinearToPWLGamma(source_color[0][i], true);
+                 }
+               } else {
++                // Plain source (gamma bytes) -> gamma dest (linear storage).
+                 for (uint32_t i = 0; i < 3; ++i) {
+                   source_color[0][i] = PWLGammaToLinear(source_color[0][i], true);
+                 }
+diff --git a/src/graphics/vulkan/texture_cache.cpp b/src/graphics/vulkan/texture_cache.cpp
+index 8b08bffb..007c89a5 100644
+--- a/src/graphics/vulkan/texture_cache.cpp
++++ b/src/graphics/vulkan/texture_cache.cpp
+@@ -3381,6 +3381,11 @@ VkImageView VulkanTextureCache::VulkanTexture::GetOrCreate3DAs2DImageView(bool i
+   VulkanTextureCache& vulkan_texture_cache = static_cast<VulkanTextureCache&>(texture_cache());
+ 
+   if (!texture_3d_as_2d_) {
++    REXGPU_WARN("COLOR_V3 3d-as-2d BOUND format={} {}x{}x{} base_page={} signed={}",
++                uint32_t(key().format), uint32_t(key().width_minus_1) + 1,
++                uint32_t(key().height_minus_1) + 1,
++                uint32_t(key().depth_or_array_size_minus_1) + 1, uint32_t(key().base_page),
++                is_signed);
+     const HostFormatPair& host_format_pair = vulkan_texture_cache.GetHostFormatPair(key());
+     VkFormat wrapper_format = host_format_pair.format_unsigned.format;
+     if (wrapper_format == VK_FORMAT_UNDEFINED) {

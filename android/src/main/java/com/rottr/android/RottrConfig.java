@@ -21,13 +21,14 @@ final class RottrConfig {
 
     static SharedPreferences prefs(Context c) {
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        // COLOR_CLEAN_V2 one-time migration: stale graphics prefs from the
+        // COLOR_V3 one-time migration (v3 re-runs it: run-57 test ended on
+        // user-changed FSI/fast, so FBO + readback None defaults return): stale graphics prefs from the
         // color-hack era (fast readback = proven 2-5 FPS, gamma toggles,
         // executor, fsi, 2x scale...) must not override clean defaults.
         // ISO selection, controls, sound and saves are untouched. An
         // auto-selected bundled Turnip (never chosen by the user) is
         // dropped to the system driver, which the user found glitch-free.
-        if (isShiftGlue(c) && p.getInt("sg_config_version", 0) < 2) {
+        if (isShiftGlue(c) && p.getInt("sg_config_version", 0) < 3) {
             SharedPreferences.Editor e = p.edit();
             for (String k : new String[] {"resolve_readback", "rt_path", "gamma_unorm16",
                     "gamma_srgb", "bypass_gamma", "async_shader", "sparse_mem", "dyn_render",
@@ -39,7 +40,7 @@ final class RottrConfig {
                 e.putString("custom_driver", "").putString("custom_driver_lib", "")
                         .putBoolean("driver_chosen", true);
             }
-            e.putInt("sg_config_version", 2).commit();
+            e.putInt("sg_config_version", 3).commit();
         }
         return p;
     }
@@ -160,9 +161,15 @@ final class RottrConfig {
         String rr = p.getString("resolve_readback", "none");
         s.append("readback_resolve = ").append(q(rr)).append('\n');
         s.append("vulkan_readback_resolve = ").append(!rr.equals("none")).append('\n');
-        // COLOR_CLEAN_V2: gamma hardcoded to SDK/Xenia values, no launcher
-        // toggles, stale prefs purged -- gamma cannot defect colours again.
-        s.append("gamma_render_target_as_unorm16 = true\n");
+        // COLOR_V3: gamma hardcoded FALSE, no launcher toggles. True is the
+        // SDK/Xenia default, but ShiftGlue's unorm16 path had an inverted
+        // EDRAM gamma transfer conversion (fixed in color-v3 patch) and the
+        // device-correct main launch (2026-12-14 02:04) ran false. False
+        // collapses gamma RTs into plain 8_8_8_8, shader PWL-encodes.
+        s.append("gamma_render_target_as_unorm16 = false\n");
+        // Fork-only Android default-on texture signedness/gamma pipeline
+        // specialization, absent from the correct main config: off.
+        s.append("spirv_specialize_texture_signs = false\n");
         s.append("vulkan_direct_host_resolve = false\n");
         String res = p.getString("resolution", "1280x720");
         String[] wh = res.split("x");
@@ -240,7 +247,7 @@ final class RottrConfig {
         s.append("texture_cache_memory_limit_soft = ").append(soft).append('\n');
         s.append("texture_cache_memory_limit_hard = ").append(hard).append('\n');
         s.append("vulkan_sparse_shared_memory = ").append(p.getBoolean("sparse_mem", false)).append('\n');
-        s.append("vulkan_dynamic_rendering = ").append(p.getBoolean("dyn_render", true)).append('\n');
+        s.append("vulkan_dynamic_rendering = ").append(p.getBoolean("dyn_render", false)).append('\n');
         // Custom GPU driver: folder name under files/driver (host sets
         // REX_ANDROID_DRIVERS_DIR), empty = system driver.
         s.append("android_gpu_driver = ").append(q(p.getString("custom_driver", ""))).append('\n');
