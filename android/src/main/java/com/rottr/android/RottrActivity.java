@@ -217,22 +217,8 @@ public class RottrActivity extends SDLActivity {
         super.onCreate(savedInstanceState);
         BackHandler.install(this, this::handleBack);
         try {
-            android.content.SharedPreferences p = RottrConfig.prefs(this);
-            if (p.getBoolean("touch", true)) {
-                addContentView(new TouchControls(this),
-                        new android.view.ViewGroup.LayoutParams(-1, -1));
-            }
-            final HudView hud = new HudView(this);
-            addContentView(hud, new android.view.ViewGroup.LayoutParams(-2, -2));
-            hud.setVisibility(p.getBoolean("hud", false) ? android.view.View.VISIBLE : android.view.View.GONE);
-            TouchControls.onHud = () -> hud.setVisibility(
-                    hud.getVisibility() == android.view.View.VISIBLE ? android.view.View.GONE
-                                                                     : android.view.View.VISIBLE);
-            // Turns on the SDK overlay once; it draws nothing but feeds the guest FPS to the HUD.
-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                SDLActivity.onNativeKeyDown(android.view.KeyEvent.KEYCODE_F3);
-                SDLActivity.onNativeKeyUp(android.view.KeyEvent.KEYCODE_F3);
-            }, 8000);
+            addContentView(new TouchControls(this),
+                    new android.view.ViewGroup.LayoutParams(-1, -1));
         } catch (Throwable t) {
             add("overlay setup failed: " + t);
             flush();

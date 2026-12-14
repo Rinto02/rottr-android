@@ -22,7 +22,6 @@ import java.util.Map;
  * Tab = Back, F3 = debug overlay). Sticks are digital (8 directions).
  */
 final class TouchControls extends View {
-    static Runnable onHud;
     private static final int NONE = -1;
     private static final int STICK = 100;
     private static final int LOOK = 101;
@@ -54,7 +53,6 @@ final class TouchControls extends View {
         new Btn("RB", KeyEvent.KEYCODE_3, false),
         new Btn("START", KeyEvent.KEYCODE_ENTER, false),
         new Btn("BACK", KeyEvent.KEYCODE_TAB, false),
-        new Btn("HUD", KeyEvent.KEYCODE_F3, false),
         new Btn("L3", KeyEvent.KEYCODE_F, true),
         new Btn("R3", KeyEvent.KEYCODE_K, true),
     };
@@ -158,11 +156,10 @@ final class TouchControls extends View {
         put(btns[7], w - m - sw / 2, u * 0.19f + sh / 2, sw, sh);
         float cw = w * 0.08f;
         put(btns[9], w * 0.5f - cw * 1.1f, u * 0.04f + sh * 0.45f, cw, sh * 0.9f);
-        put(btns[10], w * 0.5f, u * 0.04f + sh * 0.45f, cw, sh * 0.9f);
         put(btns[8], w * 0.5f + cw * 1.1f, u * 0.04f + sh * 0.45f, cw, sh * 0.9f);
         // L3 / R3 sit under the shoulder buttons.
-        put(btns[11], m + sw / 2, u * 0.34f, rr * 1.6f, rr * 1.6f);
-        put(btns[12], w - m - sw / 2, u * 0.34f, rr * 1.6f, rr * 1.6f);
+        put(btns[10], m + sw / 2, u * 0.34f, rr * 1.6f, rr * 1.6f);
+        put(btns[11], w - m - sw / 2, u * 0.34f, rr * 1.6f, rr * 1.6f);
         for (Btn b : btns) {
             float px = prefs.getFloat("ctl_" + b.label + "_x", -1f);
             float py = prefs.getFloat("ctl_" + b.label + "_y", -1f);
@@ -181,10 +178,6 @@ final class TouchControls extends View {
     }
 
     private void setKey(int key, boolean down) {
-        if (key == KeyEvent.KEYCODE_F3) {
-            if (down && onHud != null) onHud.run();
-            return;
-        }
         Integer n = refs.get(key);
         int c = n == null ? 0 : n;
         if (down) {
