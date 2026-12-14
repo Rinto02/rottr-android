@@ -99,7 +99,9 @@ else
   echo "Applied Android colour patch"
 fi
 
-# Frame rate and GPU wait statistics in rottr_log.txt.
+# MAIN_CPU_V1: CPU perf fixes (async pipeline drain guard, armv8.2-a floor,
+# sub-ms guest waits, spinlock backoff) plus frame rate, GPU wait and 5 s CPU
+# counters in rottr_log.txt.
 perf_patch="$repo/patches/rexglue-sdk-android-perf.patch"
 if git -C "$sdk" apply --check -R "$perf_patch" > /dev/null 2>&1; then
   echo "Android performance-log patch already applied"
@@ -156,7 +158,25 @@ cmake -S "$proj" -B "$build" -G Ninja \
   -DREXSDK_DIR="$sdk" \
   -DREXGLUE_HOST_TOOL="$host_tool" \
   -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-  -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+  -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+  -DREXGLUE_RECOMP_OPTIMIZATION:STRING=O3
+# MAIN_CPU_V1 proof, loud on failure: the armv8.2-a floor and the pinned PPC
+# -O3 must be in the real compile commands, and no compile line may end on the
+# old armv8-a floor after it (clang takes the last -march; a thirdparty ASM
+# line with only armv8-a is counted and shown, not hidden).
+echo "MAIN_CPU_V1 build.ninja: -march=armv8.2-a x$(grep -o -- '-march=armv8.2-a' "$build/build.ninja" | wc -l), -march=armv8-a x$(grep -o -- '-march=armv8-a' "$build/build.ninja" | wc -l), REXGLUE_RECOMP_OPTIMIZATION=$(grep -m1 '^REXGLUE_RECOMP_OPTIMIZATION' "$build/CMakeCache.txt")"
+grep -q -- '-march=armv8.2-a' "$build/build.ninja" || {
+  echo "MAIN_CPU_V1 FAILED: -march=armv8.2-a is not in any compile command" >&2
+  exit 1
+}
+if grep -qE -- '-march=armv8\.2-a.*-march=armv8-a' "$build/build.ninja"; then
+  echo "MAIN_CPU_V1 FAILED: -march=armv8-a comes after armv8.2-a on a compile line" >&2
+  exit 1
+fi
+grep -q '^REXGLUE_RECOMP_OPTIMIZATION:STRING=O3$' "$build/CMakeCache.txt" || {
+  echo "MAIN_CPU_V1 FAILED: REXGLUE_RECOMP_OPTIMIZATION is not O3 in CMakeCache" >&2
+  exit 1
+}
 cmake --build "$build" -j "$jobs"
 ccache --show-stats
 

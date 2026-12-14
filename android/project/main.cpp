@@ -154,7 +154,7 @@ void LogEffectiveSettings() {
       "gpu.xenos.occlusion_query_enable",
       "gpu.xenos.readback_memexport", "gpu.vulkan.readback_memexport",
       "gpu.xenos.readback_resolve", "gpu.xenos.direct_host_resolve",
-      "gpu.xenos.gamma_render_target_as_unorm16",
+      "gpu.xenos.gamma_render_target_as_unorm16", "gpu.xenos.clear_memory_page_state",
       "gpu.vulkan.async_skip_incomplete_frames", "gpu.vulkan.dynamic_rendering",
       "gpu.vulkan.sparse_shared_memory",
       "gpu.xenos.texture_cache_memory_limit_soft",
@@ -228,6 +228,10 @@ class RottrApp : public rex::app::TitleApp {
       SetupCustomDriver(internal);
       SetupGpuTurbo(internal);
     }
+    REXLOG_INFO(
+        "MAIN_CPU_V1 native: armv8.2-a, async pipelines not drained per submission, "
+        "sub-ms guest waits truncated, spinlock backoff, clear_memory_page_state off, "
+        "5 s CPU counters in the perf log");
     const std::filesystem::path image = FindGameImage();
     REXLOG_INFO("game image: {}", image.string());
     if (auto set = settings.SetText(rex::SettingLayer::kTitle, "title.game_root",

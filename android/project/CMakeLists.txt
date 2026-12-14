@@ -17,6 +17,10 @@ if (ANDROID)
   # SDLActivity loads libmain.so and calls its exported SDL_main().
   add_library(main SHARED main.cpp)
   rexglue_setup_target(main)
+  # MAIN_CPU_V1: libmain holds the recompiled PPC code, so bind its own function
+  # references locally instead of through the PLT. Only this library: the SDK
+  # libraries already use hidden visibility, and exports stay exported.
+  target_link_options(main PRIVATE -Wl,-Bsymbolic-functions)
   # libadrenotools loads custom Adreno Vulkan drivers (hook libs are packaged as lib*.so).
   if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libadrenotools/CMakeLists.txt")
     add_subdirectory(third_party/libadrenotools adrenotools)
