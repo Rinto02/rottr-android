@@ -48,6 +48,23 @@ if [ ! -f "$native/libmain.so" ]; then
   exit 1
 fi
 
+# Stable signing, never a silent debug key: the same keystore from repository
+# secrets signs every run and versionCode always increases, so a new APK
+# updates in place and keeps the private imported game, saves and settings.
+# The keystore and its passwords are never in git and never printed.
+for var in ROTTR_XBOX_KEYSTORE_BASE64 ROTTR_XBOX_KEYSTORE_PASSWORD ROTTR_XBOX_KEY_PASSWORD; do
+  if [ -z "${!var:-}" ]; then
+    echo "missing $var: stable signing secrets are required, refusing to debug-sign" >&2
+    exit 1
+  fi
+done
+version_code=${ROTTR_VERSION_CODE:-}
+case "$version_code" in
+  ''|*[!0-9]*) echo "ROTTR_VERSION_CODE must be a number (CI sets it from the run)" >&2; exit 1 ;;
+esac
+version_name=${ROTTR_VERSION_NAME:-0.3}
+echo "stable signing: versionCode=$version_code versionName=$version_name"
+
 rm -rf "$out"
 mkdir -p "$out/classes" "$out/dex" "$out/apk/lib/arm64-v8a"
 
@@ -57,7 +74,7 @@ mkdir -p "$out/classes" "$out/dex" "$out/apk/lib/arm64-v8a"
   --manifest "$here/src/main/AndroidManifest.xml" \
   --min-sdk-version "$min_sdk" --target-sdk-version "$target_sdk" \
   --compile-sdk-version-code "$compile_sdk" \
-  --version-code 3 --version-name 0.3 \
+  --version-code "$version_code" --version-name "$version_name" \
   "$out/res.zip"
 
 # 2. Java (SDL3's activity) -> classes -> dex.
@@ -79,14 +96,11 @@ cp "$out/dex/classes.dex" "$out/apk/"
   zip -q -X -r "$out/unsigned.apk" . -x resources.arsc
 )
 
-# 4. Align and sign with the standard Android debug key.
-ks=$HOME/.android/debug.keystore
-if [ ! -f "$ks" ]; then
-  mkdir -p "$(dirname "$ks")"
-  keytool -genkeypair -keystore "$ks" -storepass android -keypass android \
-    -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" \
-    -keyalg RSA -keysize 2048 -validity 10000 > /dev/null
-fi
+# 4. Align and sign with the stable key from repository secrets.
+ks=$(mktemp)
+trap 'rm -f "$ks"' EXIT
+printf '%s' "$ROTTR_XBOX_KEYSTORE_BASE64" | base64 -d > "$ks"
+test -s "$ks" || { echo "stable keystore secret did not decode" >&2; exit 1; }
 "$zipalign" -f 4 "$out/unsigned.apk" "$out/aligned.apk"
 "$zipalign" -c -v 4 "$out/aligned.apk"
 if ! unzip -lv "$out/aligned.apk" | awk '
@@ -99,8 +113,8 @@ if ! unzip -lv "$out/aligned.apk" | awk '
   echo "resources.arsc must be present and stored uncompressed" >&2
   exit 1
 fi
-"$bt/apksigner" sign --ks "$ks" --ks-key-alias androiddebugkey \
-  --ks-pass pass:android --key-pass pass:android \
+"$bt/apksigner" sign --ks "$ks" --ks-key-alias rottr-xbox \
+  --ks-pass env:ROTTR_XBOX_KEYSTORE_PASSWORD --key-pass env:ROTTR_XBOX_KEY_PASSWORD \
   --out "$apk" "$out/aligned.apk"
 "$bt/apksigner" verify --print-certs "$apk" > "$out/signature.txt"
 

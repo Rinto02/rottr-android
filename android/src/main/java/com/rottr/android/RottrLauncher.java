@@ -19,6 +19,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -33,6 +34,7 @@ import java.io.File;
 public class RottrLauncher extends Activity {
     private static final int REQ_ISO = 41;
     private static final int REQ_DRIVER = 42;
+    private static final int REQ_FOLDER = 43;
     private TextView driverSub;
     private static final int GOLD = 0xFFD9B58A;
     private static final int CYAN = 0xFF55DDE8;
@@ -44,6 +46,8 @@ public class RottrLauncher extends Activity {
     private String page = "main";
     private boolean askedPermission;
     private TextView isoSub;
+    private TextView importSub;
+    private TextView locationSub;
 
     private int dp(float v) {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
@@ -182,6 +186,12 @@ public class RottrLauncher extends Activity {
         l.addView(iso);
         l.addView(row("All files access", hasAllFiles() ? "Granted" : "Not granted - tap to open settings",
                 v -> requestAllFiles()));
+        View imp = row("Import game to private storage (fast)", importLabel(), v -> importDialog());
+        importSub = (TextView) ((LinearLayout) imp).getChildAt(1);
+        l.addView(imp);
+        View loc = row("Game location", locationLabel(), v -> toggleLocation());
+        locationSub = (TextView) ((LinearLayout) loc).getChildAt(1);
+        l.addView(loc);
 
         l.addView(section("GPU"));
         View drv = row("Custom GPU driver", driverLabel(), v -> driverDialog());
@@ -429,6 +439,28 @@ public class RottrLauncher extends Activity {
             installDriver(data.getData());
             return;
         }
+        if (req == REQ_FOLDER && res == RESULT_OK && data != null && data.getData() != null) {
+            String path = pathFromTreeUri(data.getData());
+            File dir = path == null ? null : new File(path);
+            if (dir != null && !GameImport.hasXex(dir)) {
+                File[] kids = dir.listFiles();
+                if (kids != null) {
+                    for (File k : kids) {
+                        if (k.isDirectory() && GameImport.hasXex(k)) { dir = k; break; }
+                    }
+                }
+            }
+            if (dir == null || !GameImport.hasXex(dir)) {
+                new AlertDialog.Builder(this).setTitle("Import game")
+                        .setMessage("That folder has no default.xex. Pick the extracted game "
+                                + "folder from Internal storage in the Files app.")
+                        .setPositiveButton("OK", null).show();
+                return;
+            }
+            prefs.edit().putString("extracted_path", dir.getAbsolutePath()).apply();
+            runImport(dir, true);
+            return;
+        }
         if (req != REQ_ISO || res != RESULT_OK || data == null || data.getData() == null) return;
         String path = pathFromUri(data.getData());
         if (path == null) {
@@ -443,7 +475,23 @@ public class RottrLauncher extends Activity {
     private static String pathFromUri(Uri uri) {
         try {
             if (!"com.android.externalstorage.documents".equals(uri.getAuthority())) return null;
-            String id = DocumentsContract.getDocumentId(uri);
+            return pathFromId(DocumentsContract.getDocumentId(uri));
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static String pathFromTreeUri(Uri uri) {
+        try {
+            if (!"com.android.externalstorage.documents".equals(uri.getAuthority())) return null;
+            return pathFromId(DocumentsContract.getTreeDocumentId(uri));
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static String pathFromId(String id) {
+        try {
             int c = id.indexOf(':');
             if (c < 0) return null;
             String vol = id.substring(0, c);
@@ -453,6 +501,121 @@ public class RottrLauncher extends Activity {
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    // ---- private storage import (PRIVATE_IMPORT_V1) ----
+
+    private String importLabel() {
+        GameImport.Installed in = GameImport.installed(this);
+        return in == null
+                ? "Not imported - tap to copy the game inside the app, off shared storage"
+                : "Imported " + GameImport.gb(in.bytes) + " (" + in.mode + ", " + in.files
+                        + " files) - tap to re-import or resume";
+    }
+
+    private String locationLabel() {
+        if (GameImport.installed(this) == null) return "Shared storage (ROTTR folder)";
+        return prefs.getBoolean("use_private_game", true)
+                ? "Private copy (fast) - tap to use shared storage again"
+                : "Shared storage - tap to use the private copy";
+    }
+
+    private void refreshImportLabels() {
+        if (importSub != null) importSub.setText(importLabel());
+        if (locationSub != null) locationSub.setText(locationLabel());
+    }
+
+    private void toggleLocation() {
+        if (GameImport.installed(this) == null) {
+            Toast.makeText(this, "Import the game first.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        prefs.edit().putBoolean("use_private_game",
+                !prefs.getBoolean("use_private_game", true)).apply();
+        refreshImportLabels();
+    }
+
+    private void importDialog() {
+        if (!hasAllFiles()) {
+            Toast.makeText(this, "Allow \"All files access\" first, so the shared game can be read.",
+                    Toast.LENGTH_LONG).show();
+            requestAllFiles();
+            return;
+        }
+        File extracted = GameImport.findExtracted(prefs);
+        File iso = GameImport.findIso(prefs);
+        java.util.List<String> items = new java.util.ArrayList<>();
+        if (extracted != null) items.add("Extracted folder: " + extracted.getAbsolutePath());
+        if (iso != null) items.add("ISO file: " + iso.getAbsolutePath());
+        items.add("Choose extracted folder...");
+        new AlertDialog.Builder(this)
+                .setTitle("Import game to private storage")
+                .setMessage("One real copy inside the app, like the PC port. Saves and shader "
+                        + "cache stay where they are, the original is not touched, and an "
+                        + "interrupted import resumes. Keep the app open while it copies.")
+                .setItems(items.toArray(new String[0]), (dlg, which) -> {
+                    String picked = items.get(which);
+                    if (picked.startsWith("Extracted")) {
+                        runImport(extracted, true);
+                    } else if (picked.startsWith("ISO")) {
+                        runImport(iso, false);
+                    } else {
+                        try {
+                            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),
+                                    REQ_FOLDER);
+                        } catch (Throwable t) {
+                            Toast.makeText(this, "No folder picker available",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void runImport(File source, boolean extracted) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(12), dp(20), dp(4));
+        TextView status = label("Starting...", 13, TEXT, false);
+        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        box.addView(status);
+        box.addView(bar);
+        GameImport[] job = new GameImport[1];
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Importing game to private storage")
+                .setView(box)
+                .setCancelable(false)
+                .setNegativeButton("Cancel", (d, w) -> {
+                    if (job[0] != null) job[0].cancel();
+                })
+                .create();
+        dialog.show();
+        job[0] = new GameImport(this, (file, done, total, bps) -> runOnUiThread(() -> {
+            if (total <= 0) {
+                status.setText(file);
+                return;
+            }
+            bar.setProgress((int) (done * 1000 / total));
+            status.setText(String.format(java.util.Locale.US,
+                    "%d%%  %s / %s  %.0f MB/s\n%s", done * 100 / total,
+                    GameImport.gb(done), GameImport.gb(total), bps / 1e6, file));
+        }));
+        new Thread(() -> {
+            GameImport.Result r = extracted ? job[0].importExtracted(source)
+                    : job[0].importIso(source);
+            if (r.ok) prefs.edit().putBoolean("use_private_game", true).apply();
+            runOnUiThread(() -> {
+                dialog.dismiss();
+                refreshImportLabels();
+                new AlertDialog.Builder(this)
+                        .setTitle(r.ok ? "Import done" : "Import not finished")
+                        .setMessage(r.message)
+                        .setPositiveButton("OK", null)
+                        .show();
+            });
+        }, "rottr-import").start();
     }
 
     private boolean hasAllFiles() {
@@ -486,7 +649,7 @@ public class RottrLauncher extends Activity {
             return;
         }
         String iso = prefs.getString("iso_path", "");
-        if (!iso.isEmpty()) {
+        if (!iso.isEmpty() && !GameImport.usingPrivate(this, prefs)) {
             File image = new File(iso);
             if (!image.isFile() || !image.canRead()) {
                 Toast.makeText(this, "ISO is missing or unreadable: " + iso,
