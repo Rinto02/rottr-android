@@ -138,7 +138,8 @@ jobs:
             patches/rexglue-sdk-android-fiber.patch \
             patches/rexglue-sdk-android-driver.patch \
             patches/rexglue-sdk-android-hud.patch \
-            patches/rexglue-sdk-android-color.patch | sha256sum | cut -d' ' -f1)
+            patches/rexglue-sdk-android-color.patch \
+            patches/rexglue-sdk-android-perf.patch | sha256sum | cut -d' ' -f1)
           # Hash of the generated PPC sources only, so unrelated commits to the private
           # repository (docs, notes, tools) no longer invalidate the prebuilt libraries.
           private_source=$(git -C private-source rev-parse HEAD:rottr-rex/generated/decrypted_default)

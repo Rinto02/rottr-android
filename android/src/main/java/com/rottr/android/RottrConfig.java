@@ -74,7 +74,10 @@ final class RottrConfig {
 
         // Performance tweaks
         put(s, "gpu.xenos.async_shader_compilation", String.valueOf(p.getBoolean("async_shaders", true)));
-        put(s, "gpu.xenos.occlusion_query_enable", String.valueOf(p.getBoolean("occlusion", true)));
+        put(s, "gpu.xenos.occlusion_query_enable", String.valueOf(p.getBoolean("occlusion_exact", false)));
+        if (p.getBoolean("gpu_turbo", true)) {
+            put(s, "rottr.gpu_turbo", "true");
+        }
         if (p.getBoolean("skip_readback", false)) {
             put(s, "gpu.xenos.readback_memexport", "false");
             put(s, "gpu.vulkan.readback_memexport", "false");

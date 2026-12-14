@@ -25,6 +25,8 @@
 
     <application
         android:allowBackup="false"
+        android:appCategory="game"
+        android:isGame="true"
         android:debuggable="true"
         android:extractNativeLibs="true"
         android:enableOnBackInvokedCallback="true"

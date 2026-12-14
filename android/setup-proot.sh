@@ -99,6 +99,15 @@ else
   echo "Applied Android colour patch"
 fi
 
+# Frame rate and GPU wait statistics in rottr_log.txt.
+perf_patch="$repo/patches/rexglue-sdk-android-perf.patch"
+if git -C "$sdk" apply --check -R "$perf_patch" > /dev/null 2>&1; then
+  echo "Android performance-log patch already applied"
+else
+  git -C "$sdk" apply "$perf_patch" || { echo "failed to apply $perf_patch" >&2; exit 1; }
+  echo "Applied Android performance-log patch"
+fi
+
 # libadrenotools (custom Adreno driver loader), pinned.
 adrenotools_rev=8fae8ce
 adrenotools_dir="$proj/third_party/libadrenotools"

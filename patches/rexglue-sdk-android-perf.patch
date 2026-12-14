@@ -1,0 +1,67 @@
+diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index 5e2c9ed..c72c265 100644
+--- a/src/gpu/xenos/vulkan/command_processor.cpp
++++ b/src/gpu/xenos/vulkan/command_processor.cpp
+@@ -13,6 +13,7 @@
+ #include <cstdlib>
+ #include <array>
+ #include <bit>
++#include <chrono>
+ #include <cstdint>
+ #include <cstring>
+ #include <iterator>
+@@ -2133,9 +2134,35 @@ void VulkanCommandProcessor::OnGammaRampPWLValueWritten() {
+   gamma_ramp_pwl_current_frame_ = UINT32_MAX;
+ }
+ 
++namespace {
++// Logged every 5 seconds: how often the GPU thread had to stop and wait for the GPU.
++struct PerfCounters {
++  std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
++  u32 swaps = 0;
++  u32 waits = 0;
++  double wait_ms = 0.0;
++};
++PerfCounters perf_counters;  // Only touched by the GPU command processor thread.
++
++void PerfCountSwap() {
++  ++perf_counters.swaps;
++  const auto now = std::chrono::steady_clock::now();
++  const double seconds = std::chrono::duration<double>(now - perf_counters.start).count();
++  if (seconds < 5.0) {
++    return;
++  }
++  REXGPU_INFO("perf: {:.1f} fps, {:.1f} GPU waits per frame, {:.0f}% of the time waiting",
++              perf_counters.swaps / seconds,
++              static_cast<double>(perf_counters.waits) / perf_counters.swaps,
++              perf_counters.wait_ms / (seconds * 10.0));
++  perf_counters = PerfCounters{};
++}
++}  // namespace
++
+ void VulkanCommandProcessor::IssueSwap([[maybe_unused]] u32 frontbuffer_ptr, u32 frontbuffer_width,
+                                        u32 frontbuffer_height) {
+   REX_PROFILE_SCOPE("gpu");
++  PerfCountSwap();
+   vertex_buffers_in_sync_[0] = 0;
+   vertex_buffers_in_sync_[1] = 0;
+ 
+@@ -4722,6 +4749,8 @@ void VulkanCommandProcessor::CheckSubmissionFenceAndDeviceLoss(u64 await_submiss
+     // Waiting on many fences in one call fails on some drivers, so wait in chunks.
+     constexpr size_t kFenceWaitChunkSize = 32;
+     const size_t fences_to_await = static_cast<size_t>(await_submission - submission_completed_);
++    const auto wait_start = std::chrono::steady_clock::now();
++    ++perf_counters.waits;
+     while (fences_awaited < fences_to_await) {
+       const u32 chunk_size =
+           static_cast<u32>(std::min(kFenceWaitChunkSize, fences_to_await - fences_awaited));
+@@ -4737,6 +4766,9 @@ void VulkanCommandProcessor::CheckSubmissionFenceAndDeviceLoss(u64 await_submiss
+       }
+       fences_awaited += chunk_size;
+     }
++    perf_counters.wait_ms += std::chrono::duration<double, std::milli>(
++                                 std::chrono::steady_clock::now() - wait_start)
++                                 .count();
+   }
+   // Checked in order because submissions may execute out of order but are serialized here.
+   while (fences_awaited < fences_total) {

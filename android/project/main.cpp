@@ -109,6 +109,20 @@ void SetupCustomDriver(const char* app_root) {
 #endif
 }
 
+// Asks the kernel driver to keep the GPU at its highest clock (thermal limits still apply).
+void SetupGpuTurbo(const char* app_root) {
+#if defined(ROTTR_HAVE_ADRENOTOOLS)
+  std::ifstream in(std::filesystem::path(app_root) / "rottr.toml");
+  const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  if (text.find("\"rottr.gpu_turbo\" = true") != std::string::npos) {
+    adrenotools_set_turbo(true);
+    REXLOG_INFO("performance: maximum GPU clocks requested");
+  }
+#else
+  (void)app_root;
+#endif
+}
+
 // Proves which launcher options reached the SDK: prints the config file the launcher wrote
 // and, after startup, the effective value and layer of every setting the launcher sets.
 // Layer numbers are SettingLayer values; a higher number wins (file beats title).
@@ -208,6 +222,7 @@ class RottrApp : public rex::app::TitleApp {
       LogLauncherConfigFile(internal);
       ApplyLauncherEnv(internal);
       SetupCustomDriver(internal);
+      SetupGpuTurbo(internal);
     }
     const std::filesystem::path image = FindGameImage();
     REXLOG_INFO("game image: {}", image.string());

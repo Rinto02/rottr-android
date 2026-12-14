@@ -212,7 +212,10 @@ public class RottrLauncher extends Activity {
                 "Compile shaders in the background; less stutter, brief glitches", "async_shaders", true));
         l.addView(toggle("Fast mode: skip GPU readbacks",
                 "Less CPU/GPU sync; may break effects that read GPU data", "skip_readback", false));
-        l.addView(toggle("Host occlusion queries", "Turn off for speed if objects pop wrongly", "occlusion", true));
+        l.addView(toggle("Host occlusion queries",
+                "Accurate visibility, but very slow. Turn on only if lights show through walls",
+                "occlusion_exact", false));
+        l.addView(toggle("Maximum GPU clocks", "Faster, but more heat and battery use", "gpu_turbo", true));
         l.addView(choice("Memory / texture cache", "tex_cache", "auto",
                 new String[] {"Auto (by phone RAM, 12 GB = Max)", "Low (4-6 GB)", "Balanced (6-8 GB)",
                     "High (8-10 GB)", "Max (12 GB+)"},
